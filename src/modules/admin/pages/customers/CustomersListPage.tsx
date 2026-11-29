@@ -2,19 +2,30 @@
 // Built from orders, so guest checkouts count too. Click a row to open.
 
 import { useMemo, useState } from 'react'
-import { Search, Download } from 'lucide-react'
+import { Download, Users } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
-import { ClickableRow } from '@/modules/admin/components/ClickableRow'
+import {
+  AButton,
+  ACard,
+  Avatar,
+  Badge,
+  Empty,
+  ErrorNote,
+  Money,
+  PageHeader,
+  Pagination,
+  SearchBox,
+  TableSkeleton,
+  Tabs,
+} from '@/modules/admin/components/ui'
 import {
   fetchAllCustomers,
   useAdminCustomers,
   type AdminCustomerListItem,
   type CustomerKind,
 } from '@/lib/network/api/admin.api'
-import { formatNaira, cn } from '@/lib/utils'
 import { useDebounced } from '@/lib/useDebounced'
 
 const KIND_FILTERS: { id: CustomerKind | 'all'; label: string }[] = [
@@ -32,6 +43,7 @@ export function CustomersListPage() {
   const debouncedQ = useDebounced(q, 300)
   const [page, setPage] = useState(1)
   const [exporting, setExporting] = useState(false)
+  const navigate = useNavigate()
 
   const params = useMemo(
     () => ({
@@ -91,182 +103,119 @@ export function CustomersListPage() {
   }
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6 md:mb-8">
-        <div className="min-w-0">
-          <div className="t-eyebrow text-mute mb-3">Audience</div>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-            Customers
-          </h1>
-          <p className="t-body-s mt-2 text-graphite max-w-180">
-            Everyone who has ordered from Mensa or created an account, including guest checkouts.
-            Click a row for their order history.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          onClick={onExportCsv}
-          disabled={exporting || query.isLoading}
-        >
-          {exporting ? (
-            <>
-              <Spinner size={14} /> Exporting…
-            </>
-          ) : (
-            <>
-              <Download size={14} strokeWidth={1.8} /> Export CSV
-            </>
-          )}
-        </Button>
-      </div>
-
-      <div className="flex items-center gap-3 md:gap-4 flex-wrap mb-5 md:mb-6">
-        <div className="relative flex-1 min-w-full sm:min-w-60 max-w-full sm:max-w-105">
-          <Search
-            size={16}
-            strokeWidth={1.6}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-mute"
+    <>
+      <PageHeader
+        eyebrow="Audience"
+        title="Customers"
+        lede="Everyone who has ordered from Mensa or created an account, including guest checkouts. Click a row for their order history."
+        actions={
+          <AButton
+            onClick={onExportCsv}
+            disabled={query.isLoading}
+            loading={exporting}
+            icon={<Download />}
+          >
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </AButton>
+        }
+      />
+      <ErrorNote
+        message={query.isError ? 'We could not load customers.' : undefined}
+        onRetry={() => query.refetch()}
+      />
+      <ACard pad={false}>
+        <div className="a-toolbar">
+          <Tabs<CustomerKind | 'all'>
+            value={kind}
+            onChange={(v) => {
+              setKind(v)
+              setPage(1)
+            }}
+            tabs={KIND_FILTERS.map((f) => ({ value: f.id, label: f.label }))}
           />
-          <input
-            type="search"
+        </div>
+        <div className="a-toolbar">
+          <SearchBox
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
+            onChange={(v) => {
+              setQ(v)
               setPage(1)
             }}
             placeholder="Search name, email, phone…"
-            className="h-11 w-full pl-9 pr-3 border border-hairline bg-paper text-[14px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
           />
         </div>
-        <div className="inline-flex border border-hairline bg-paper overflow-hidden">
-          {KIND_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => {
-                setKind(f.id)
-                setPage(1)
-              }}
-              className={cn(
-                'px-3 py-2 text-[12px] uppercase tracking-widest font-medium border-r border-hairline last:border-r-0',
-                kind === f.id ? 'bg-ink text-paper' : 'bg-paper text-graphite hover:bg-cream-soft',
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="border border-hairline-soft bg-paper overflow-x-auto">
-        <table className="w-full text-[14px]">
-          <thead>
-            <tr className="text-left border-b border-hairline-soft">
-              <Th>Name</Th>
-              <Th>Email</Th>
-              <Th>Phone</Th>
-              <Th>State</Th>
-              <Th>Account</Th>
-              <Th className="text-right">Orders</Th>
-              <Th className="text-right">Lifetime</Th>
-              <Th>Last order</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {query.isLoading ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-mute t-body-s">
-                  Loading…
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-mute t-body-s">
-                  {q ? 'No customers matched your search.' : 'No customers yet.'}
-                </td>
-              </tr>
-            ) : (
-              items.map((c) => (
-                <ClickableRow
-                  key={c._id}
-                  to={`/customers/${encodeURIComponent(c._id)}`}
-                  className="border-b border-hairline-soft last:border-b-0 hover:bg-cream-soft"
-                >
-                  <Td className="text-ink font-medium">{c.name}</Td>
-                  <Td className="text-graphite">{c.email}</Td>
-                  <Td className="text-graphite">{c.phone || '—'}</Td>
-                  <Td className="text-graphite">{c.state ?? '—'}</Td>
-                  <Td>
-                    <span
-                      className={cn(
-                        'inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-widest font-medium font-mono rounded-sm',
-                        c.hasAccount ? 'bg-ok/10 text-ok' : 'bg-cream text-mute',
-                      )}
-                    >
-                      {c.hasAccount ? 'Account' : 'Guest'}
-                    </span>
-                  </Td>
-                  <Td className="text-right">
-                    {c.orderCount}
-                    {c.paidOrderCount !== c.orderCount ? (
-                      <span className="text-mute text-[12px]"> ({c.paidOrderCount} paid)</span>
-                    ) : null}
-                  </Td>
-                  <Td className="text-right font-medium">{formatNaira(c.lifetimeValueKobo)}</Td>
-                  <Td className="text-mute">{formatDate(c.lastOrderAt)}</Td>
-                </ClickableRow>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {pagination && pagination.totalPages > 1 ? (
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <div className="text-[12px] uppercase tracking-widest font-medium text-mute">
-            Page {pagination.page} of {pagination.totalPages} · {pagination.total} total
+        {query.isLoading ? (
+          <TableSkeleton cols={6} />
+        ) : items.length === 0 ? (
+          <Empty
+            icon={<Users />}
+            title={q ? 'No customers matched your search.' : 'No customers yet.'}
+          />
+        ) : (
+          <div className="a-tablewrap">
+            <table className="a-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th className="a-hide-sm">Phone</th>
+                  <th className="a-hide-sm">State</th>
+                  <th>Account</th>
+                  <th className="r">Orders</th>
+                  <th className="r">Lifetime</th>
+                  <th className="a-hide-sm">Last order</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((c) => (
+                  <tr
+                    key={c._id}
+                    className="is-link"
+                    onClick={() => navigate(`/customers/${encodeURIComponent(c._id)}`)}
+                  >
+                    <td>
+                      <div className="a-who">
+                        <Avatar name={c.name} size={30} />
+                        <div className="min-w-0">
+                          <div className="a-cell-main">{c.name}</div>
+                          <div className="a-cell-sub">{c.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="a-muted a-hide-sm">{c.phone || '—'}</td>
+                    <td className="a-muted a-hide-sm">{c.state ?? '—'}</td>
+                    <td>
+                      <Badge tone={c.hasAccount ? 'green' : 'grey'}>
+                        {c.hasAccount ? 'Account' : 'Guest'}
+                      </Badge>
+                    </td>
+                    <td className="r a-num">
+                      {c.orderCount}
+                      {c.paidOrderCount !== c.orderCount ? (
+                        <span className="a-faint text-[12px]"> ({c.paidOrderCount} paid)</span>
+                      ) : null}
+                    </td>
+                    <td className="r">
+                      <Money kobo={c.lifetimeValueKobo} className="a-cell-main" />
+                    </td>
+                    <td className="a-muted a-hide-sm nowrap">{formatDate(c.lastOrderAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="inline-flex gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-2 border border-hairline bg-paper text-[12px] uppercase tracking-widest font-medium disabled:opacity-40 hover:bg-cream-soft"
-            >
-              Prev
-            </button>
-            <button
-              type="button"
-              disabled={page >= pagination.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="px-3 py-2 border border-hairline bg-paper text-[12px] uppercase tracking-widest font-medium disabled:opacity-40 hover:bg-cream-soft"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </section>
+        )}
+        {pagination ? (
+          <Pagination
+            page={pagination.page}
+            pages={pagination.totalPages}
+            total={pagination.total}
+            onPage={setPage}
+            noun="customers"
+          />
+        ) : null}
+      </ACard>
+    </>
   )
-}
-
-function Th({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'px-4 py-3 text-[11px] uppercase tracking-widest font-medium text-mute font-mono',
-        className,
-      )}
-    >
-      {children}
-    </th>
-  )
-}
-
-function Td({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <td className={cn('px-4 py-3', className)}>{children}</td>
 }
 
 function formatDate(iso: string | null): string {

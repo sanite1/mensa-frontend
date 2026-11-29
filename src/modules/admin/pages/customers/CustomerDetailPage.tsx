@@ -1,13 +1,22 @@
 // /customers/:id (admin) — one customer. Account holders are keyed by user
 // id, guests by email, so guest buyers get a page too.
 
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, XCircle, UserRound } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { CheckCircle2, UserRound, XCircle } from 'lucide-react'
 
 import { useAdminCustomer, type AdminCustomerDetailOrder } from '@/lib/network/api/admin.api'
 import type { UserAddress } from '@/lib/network/types/user.types'
-import { ClickableRow } from '@/modules/admin/components/ClickableRow'
-import { formatNaira, cn } from '@/lib/utils'
+import {
+  ACard,
+  Avatar,
+  Badge,
+  ErrorNote,
+  Money,
+  PageHeader,
+  Skeleton,
+  Stat,
+  type BadgeTone,
+} from '@/modules/admin/components/ui'
 
 const ROLE_LABEL: Record<string, string> = {
   customer: 'Customer',
@@ -17,94 +26,162 @@ const ROLE_LABEL: Record<string, string> = {
   partner: 'Partner',
 }
 
+const PAYMENT_TONE: Record<string, BadgeTone> = {
+  paid: 'green',
+  pending: 'amber',
+  failed: 'red',
+  refunded: 'rose',
+  partial_refund: 'rose',
+}
+
+const shortDay = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-NG', { day: '2-digit', month: 'short', year: 'numeric' })
+
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const query = useAdminCustomer(id)
   const customer = query.data?.data?.customer
 
   if (query.isLoading) {
-    return <section className="px-4 md:px-6 lg:px-8 py-10 t-body-s text-mute">Loading…</section>
+    return (
+      <div className="a-stack">
+        <Skeleton h={60} w="40%" />
+        <Skeleton h={300} />
+      </div>
+    )
   }
 
   if (query.isError || !customer) {
     return (
-      <section className="px-4 md:px-6 lg:px-8 py-10">
-        <BackLink />
-        <p className="t-body text-err">We could not load that customer.</p>
-      </section>
+      <>
+        <PageHeader back={{ to: '/customers', label: 'Customers' }} title="Customer" />
+        <ErrorNote message="We could not load that customer." />
+      </>
     )
   }
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <BackLink />
+    <>
+      <PageHeader
+        back={{ to: '/customers', label: 'Customers' }}
+        eyebrow="Profile"
+        title={
+          <span className="a-row gap-3">
+            <Avatar name={customer.name} size={40} />
+            {customer.name}
+          </span>
+        }
+        lede={
+          customer.hasAccount ? (
+            customer.emailVerified ? (
+              <span className="inline-flex items-center gap-1.5 text-(--a-green)">
+                <CheckCircle2 size={14} /> Account, verified
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <XCircle size={14} /> Account, unverified
+              </span>
+            )
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <UserRound size={14} /> Guest checkout, no account
+            </span>
+          )
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 flex flex-col gap-4">
-          <div className="border border-hairline-soft bg-paper p-5">
-            <div className="t-eyebrow text-mute mb-3">Profile</div>
-            <h1 className="m-0 font-display italic font-semibold text-[28px] leading-tight tracking-tight text-ink">
-              {customer.name}
-            </h1>
-            <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] uppercase tracking-widest font-medium">
-              {customer.hasAccount ? (
-                customer.emailVerified ? (
-                  <span className="inline-flex items-center gap-1 text-ok">
-                    <CheckCircle2 size={14} /> Account, verified
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-mute">
-                    <XCircle size={14} /> Account, unverified
-                  </span>
-                )
-              ) : (
-                <span className="inline-flex items-center gap-1 text-mute">
-                  <UserRound size={14} /> Guest checkout, no account
-                </span>
-              )}
+      <div className="a-grid a-grid--stats mb-4">
+        <Stat label="Orders" value={customer.orderCount} />
+        <Stat label="Lifetime" value={<Money kobo={customer.lifetimeValueKobo} />} />
+      </div>
+
+      <div className="a-grid a-grid--main">
+        <ACard
+          title="Orders"
+          pad={false}
+          actions={
+            <span className="a-muted text-[12.5px]">
+              {customer.orders.length} total · {customer.paidOrderCount} paid
+            </span>
+          }
+        >
+          {customer.orders.length === 0 ? (
+            <p className="a-muted p-5">No orders yet.</p>
+          ) : (
+            <div className="a-tablewrap">
+              <table className="a-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Placed</th>
+                    <th>Payment</th>
+                    <th className="a-hide-sm">Fulfilment</th>
+                    <th className="r">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customer.orders.map((o: AdminCustomerDetailOrder) => (
+                    <tr
+                      key={o._id}
+                      className="is-link"
+                      onClick={() => navigate(`/orders/${o._id}`)}
+                    >
+                      <td className="a-cell-main a-mono nowrap">{o.orderNumber}</td>
+                      <td className="a-muted nowrap">{shortDay(o.createdAt)}</td>
+                      <td>
+                        <Badge tone={PAYMENT_TONE[o.paymentStatus] ?? 'grey'}>
+                          {o.paymentStatus.replace('_', ' ')}
+                        </Badge>
+                      </td>
+                      <td className="a-muted a-hide-sm capitalize">{o.fulfilmentStatus}</td>
+                      <td className="r">
+                        <Money kobo={o.totalKobo} className="a-cell-main" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+          )}
+        </ACard>
 
-            <dl className="mt-5 m-0 flex flex-col gap-3">
-              <Field label="Email" value={customer.email} />
-              <Field label="Phone" value={customer.phone || '—'} />
+        <div className="a-stack">
+          <ACard title="Profile">
+            <dl className="a-dl">
+              <dt>Email</dt>
+              <dd>{customer.email}</dd>
+              <dt>Phone</dt>
+              <dd>{customer.phone || '—'}</dd>
               {customer.hasAccount && customer.role ? (
-                <Field label="Role" value={ROLE_LABEL[customer.role] ?? customer.role} />
+                <>
+                  <dt>Role</dt>
+                  <dd>{ROLE_LABEL[customer.role] ?? customer.role}</dd>
+                </>
               ) : null}
-              <Field
-                label={customer.hasAccount ? 'Joined' : 'First order'}
-                value={new Date(customer.createdAt).toLocaleDateString('en-NG', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              />
+              <dt>{customer.hasAccount ? 'Joined' : 'First order'}</dt>
+              <dd>{shortDay(customer.createdAt)}</dd>
               {customer.hasAccount ? (
-                <Field
-                  label="Last login"
-                  value={
-                    customer.lastLoginAt
+                <>
+                  <dt>Last login</dt>
+                  <dd>
+                    {customer.lastLoginAt
                       ? new Date(customer.lastLoginAt).toLocaleString('en-NG', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
                         })
-                      : 'Never'
-                  }
-                />
+                      : 'Never'}
+                  </dd>
+                </>
               ) : null}
             </dl>
-          </div>
+          </ACard>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Kpi label="Orders" value={String(customer.orderCount)} />
-            <Kpi label="Lifetime" value={formatNaira(customer.lifetimeValueKobo)} />
-          </div>
-
-          <div className="border border-hairline-soft bg-paper p-5">
-            <div className="t-eyebrow text-mute mb-3">Addresses</div>
+          <ACard title="Addresses">
             {customer.addresses.length === 0 && !customer.lastOrderAddress ? (
-              <p className="m-0 t-body-s text-mute">No addresses on file.</p>
+              <p className="a-muted m-0">No addresses on file.</p>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="a-list">
                 {customer.addresses.map((a: UserAddress) => (
                   <AddressBlock
                     key={a._id}
@@ -126,134 +203,22 @@ export function CustomerDetailPage() {
                 ) : null}
               </div>
             )}
-          </div>
-        </div>
-
-        <div className="lg:col-span-2">
-          <div className="border border-hairline-soft bg-paper">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-hairline-soft">
-              <div className="t-eyebrow text-mute">Orders</div>
-              <div className="text-[12px] uppercase tracking-widest font-medium text-mute">
-                {customer.orders.length} total · {customer.paidOrderCount} paid
-              </div>
-            </div>
-            {customer.orders.length === 0 ? (
-              <div className="p-6 t-body-s text-mute">No orders yet.</div>
-            ) : (
-              <table className="w-full text-[14px]">
-                <thead>
-                  <tr className="text-left border-b border-hairline-soft">
-                    <Th>Order</Th>
-                    <Th>Placed</Th>
-                    <Th>Payment</Th>
-                    <Th>Fulfilment</Th>
-                    <Th className="text-right">Total</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {customer.orders.map((o: AdminCustomerDetailOrder) => (
-                    <ClickableRow
-                      key={o._id}
-                      to={`/orders/${o._id}`}
-                      className="border-b border-hairline-soft last:border-b-0 hover:bg-cream-soft"
-                    >
-                      <td className="px-4 py-3 font-mono text-[13px] text-ink">{o.orderNumber}</td>
-                      <td className="px-4 py-3 text-mute text-[12px]">
-                        {new Date(o.createdAt).toLocaleDateString('en-NG', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={cn(
-                            'inline-flex items-center text-[11px] uppercase tracking-widest font-medium px-2 py-1',
-                            o.paymentStatus === 'paid'
-                              ? 'bg-ok/10 text-ok'
-                              : o.paymentStatus === 'failed'
-                                ? 'bg-blush text-berry'
-                                : 'bg-cream-soft text-mute',
-                          )}
-                        >
-                          {o.paymentStatus}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-[12px] text-graphite capitalize">
-                        {o.fulfilmentStatus}
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium text-ink whitespace-nowrap">
-                        {formatNaira(o.totalKobo)}
-                      </td>
-                    </ClickableRow>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+          </ACard>
         </div>
       </div>
-    </section>
-  )
-}
-
-function BackLink() {
-  return (
-    <Link
-      to="/customers"
-      className="inline-flex items-center gap-2 text-[12px] uppercase tracking-widest font-medium text-ink no-underline hover:text-pink-deep mb-6"
-    >
-      <ArrowLeft size={14} /> Customers
-    </Link>
-  )
-}
-
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono">
-        {label}
-      </dt>
-      <dd className="m-0 mt-0.5 text-[14px] text-ink break-all">{value}</dd>
-    </div>
-  )
-}
-
-function Kpi({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border border-hairline-soft bg-paper p-4">
-      <div className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono">
-        {label}
-      </div>
-      <div className="mt-1 font-display italic font-semibold text-[24px] leading-none text-ink">
-        {value}
-      </div>
-    </div>
+    </>
   )
 }
 
 function AddressBlock({ title, lines }: { title: string; lines: (string | undefined)[] }) {
   return (
-    <div className="text-[13px] leading-[1.5] text-graphite">
-      <div className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono mb-1">
-        {title}
-      </div>
+    <div className="a-list__item block">
+      <div className="a-eyebrow">{title}</div>
       {lines.filter(Boolean).map((l, i) => (
-        <div key={i}>{l}</div>
+        <div key={i} className="text-[13px]">
+          {l}
+        </div>
       ))}
     </div>
-  )
-}
-
-function Th({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'px-4 py-3 text-[11px] uppercase tracking-widest font-medium text-mute font-mono',
-        className,
-      )}
-    >
-      {children}
-    </th>
   )
 }
