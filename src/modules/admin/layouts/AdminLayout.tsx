@@ -1,6 +1,6 @@
 // AdminLayout: the design's Studio frame (a-root, a-app). Dark sidebar on
 // desktop, a drawer with a scrim and a slim top bar under 960px.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Menu, User } from 'lucide-react'
 import { Sidebar } from '@/modules/admin/components/Sidebar'
@@ -53,7 +53,9 @@ export function AdminLayout() {
           </div>
           {/* Keyed by path so the design's a-in entrance plays on every page. */}
           <main key={location.pathname} className="a-content">
-            <Outlet />
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>

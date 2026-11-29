@@ -1,5 +1,5 @@
 // PlatformLayout — main route shell for mensaproducts.com (customer surface).
-import { useEffect } from 'react'
+import { useEffect, Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Header } from '@/components/chrome/Header'
 import { Footer } from '@/components/chrome/Footer'
@@ -38,7 +38,9 @@ export function PlatformLayout() {
       </div>
       <Header />
       <main className="flex-1">
-        <Outlet />
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
       <CartDrawer />
