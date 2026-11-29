@@ -7,10 +7,10 @@ import {
   Eye,
   EyeOff,
   MoreVertical,
+  Package,
   PackageX,
   PackageCheck,
   Plus,
-  Search,
 } from 'lucide-react'
 import {
   useAdminProducts,
@@ -18,7 +18,6 @@ import {
   useUpdateProduct,
 } from '@/lib/network/api/product.api'
 import type { Product, ProductCategory } from '@/lib/network/types/product.types'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +25,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { formatNaira, cn } from '@/lib/utils'
+import {
+  AButtonLink,
+  ACard,
+  Badge,
+  Empty,
+  ErrorNote,
+  IconButton,
+  Money,
+  PageHeader,
+  SearchBox,
+  TableSkeleton,
+  Tabs,
+} from '@/modules/admin/components/ui'
 
 const CATEGORIES: { id: ProductCategory | 'all'; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -44,10 +55,6 @@ const CATEGORY_LABEL: Record<ProductCategory, string> = {
   education: 'Education',
   advocacy: 'Advocacy',
 }
-
-// Grid columns are kept on the className with an arbitrary value so the
-// header and every row stay in lock-step automatically.
-const ROW_COLS = 'grid-cols-[64px_2.2fr_1fr_1fr_0.9fr_0.7fr_0.9fr_44px]'
 
 export function ProductsListPage() {
   const query = useAdminProducts({ pageSize: 100 })
@@ -69,86 +76,66 @@ export function ProductsListPage() {
     })
   }, [products, activeCategory, search])
 
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: products.length }
+    for (const p of products) c[p.category] = (c[p.category] ?? 0) + 1
+    return c
+  }, [products])
+  const hasFilter = search !== '' || activeCategory !== 'all'
+
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6 md:mb-8">
-        <div className="min-w-0">
-          <div className="t-eyebrow text-mute mb-3">Catalogue</div>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-            Products
-          </h1>
-          <p className="t-body-s mt-2 text-graphite">
-            Every product in the store. Search by name, slug, or SKU. The arrows set the order
-            customers see on the storefront.
-          </p>
-        </div>
-        <Button asChild variant="primary" size="lg">
-          <Link to="/products/new">
-            <Plus size={16} strokeWidth={2} />
-            <span className="hidden sm:inline">New product</span>
-            <span className="sm:hidden">New</span>
-          </Link>
-        </Button>
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex items-center gap-3 md:gap-4 flex-wrap mb-5 md:mb-6">
-        {/* Search */}
-        <div className="relative flex-1 min-w-full sm:min-w-60 max-w-full sm:max-w-105">
-          <Search
-            size={16}
-            strokeWidth={1.6}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mute"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products"
-            className="h-10 w-full pl-10 pr-3.5 bg-paper border border-hairline text-[14px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
+    <>
+      <PageHeader
+        eyebrow="Catalogue"
+        title="Products"
+        lede="Every product in the store. Search by name, slug, or SKU. The arrows set the order customers see on the storefront."
+        actions={
+          <AButtonLink to="/products/new" variant="primary" icon={<Plus />}>
+            New product
+          </AButtonLink>
+        }
+      />
+      <ErrorNote
+        message={query.isError ? "We couldn't load the catalogue." : undefined}
+        onRetry={() => query.refetch()}
+      />
+      <ACard pad={false}>
+        <div className="a-toolbar">
+          <Tabs<ProductCategory | 'all'>
+            value={activeCategory}
+            onChange={setActiveCategory}
+            tabs={CATEGORIES.map((c) => ({
+              value: c.id,
+              label: c.label,
+              count: counts[c.id] ?? 0,
+            }))}
           />
         </div>
-
-        {/* Category chips */}
-        <div className="flex gap-1.5 flex-wrap">
-          {CATEGORIES.map((c) => {
-            const isActive = c.id === activeCategory
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setActiveCategory(c.id)}
-                className={cn(
-                  'inline-flex items-center rounded-full font-sans font-medium whitespace-nowrap transition-colors',
-                  'px-3.5 py-1.5 text-[12.5px]',
-                  isActive
-                    ? 'bg-ink text-paper border border-ink'
-                    : 'bg-transparent text-ink border border-hairline hover:border-ink',
-                )}
-              >
-                {c.label}
-              </button>
-            )
-          })}
+        <div className="a-toolbar">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search products" />
         </div>
-      </div>
-
-      {/* Table / states */}
-      {query.isLoading ? (
-        <LoadingState />
-      ) : query.isError ? (
-        <ErrorState onRetry={() => query.refetch()} />
-      ) : visible.length === 0 ? (
-        <EmptyState hasFilter={search !== '' || activeCategory !== 'all'} />
-      ) : (
-        <ProductsTable products={visible} />
-      )}
-    </section>
+        {query.isLoading ? (
+          <TableSkeleton cols={6} />
+        ) : !query.isError && visible.length === 0 ? (
+          <Empty
+            icon={<Package />}
+            title={hasFilter ? 'Nothing matches that filter.' : 'No products yet.'}
+            action={
+              hasFilter ? undefined : (
+                <AButtonLink to="/products/new" variant="primary" icon={<Plus />}>
+                  Add the first product
+                </AButtonLink>
+              )
+            }
+          />
+        ) : (
+          <ProductsTable products={visible} />
+        )}
+      </ACard>
+    </>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────
 function ProductsTable({ products }: { products: Product[] }) {
   const reorder = useReorderProducts()
 
@@ -163,45 +150,40 @@ function ProductsTable({ products }: { products: Product[] }) {
   }
 
   return (
-    <div className="border border-hairline-soft bg-paper overflow-x-auto">
-      <div className="min-w-235">
-        {/* Header row */}
-        <div
-          className={cn(
-            'grid items-center px-5 py-3 border-b border-hairline-soft bg-cream-soft text-[10px] uppercase tracking-[0.12em] font-medium text-mute font-mono',
-            ROW_COLS,
-          )}
-        >
-          <div>Order</div>
-          <div>Product</div>
-          <div>Category</div>
-          <div className="text-right">B2C price</div>
-          <div className="text-right">Variants</div>
-          <div className="text-right">Stock</div>
-          <div className="text-right">Status</div>
-          <div />
-        </div>
-
-        {products.map((product, i) => (
-          <Row
-            key={product.slug}
-            product={product}
-            isLast={i === products.length - 1}
-            canMoveUp={i > 0}
-            canMoveDown={i < products.length - 1}
-            moving={reorder.isPending}
-            onMoveUp={() => move(i, -1)}
-            onMoveDown={() => move(i, 1)}
-          />
-        ))}
-      </div>
+    <div className="a-tablewrap">
+      <table className="a-table min-w-220">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Product</th>
+            <th>Category</th>
+            <th className="r">B2C price</th>
+            <th className="r">Variants</th>
+            <th className="r">Stock</th>
+            <th>Status</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {products.map((product, i) => (
+            <Row
+              key={product.slug}
+              product={product}
+              canMoveUp={i > 0}
+              canMoveDown={i < products.length - 1}
+              moving={reorder.isPending}
+              onMoveUp={() => move(i, -1)}
+              onMoveDown={() => move(i, 1)}
+            />
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
 
 function Row({
   product,
-  isLast,
   canMoveUp,
   canMoveDown,
   moving,
@@ -209,7 +191,6 @@ function Row({
   onMoveDown,
 }: {
   product: Product
-  isLast: boolean
   canMoveUp: boolean
   canMoveDown: boolean
   moving: boolean
@@ -217,6 +198,7 @@ function Row({
   onMoveDown: () => void
 }) {
   const navigate = useNavigate()
+  const to = `/products/${product.slug}/edit`
   const variants = product.variants ?? []
   const totalStock = variants.reduce((sum, v) => sum + v.stockCount, 0)
   const variantCount = variants.length
@@ -227,136 +209,84 @@ function Row({
 
   const toggleVisibility = () => {
     if (busy) return
-    update.mutate({
-      slug: product.slug,
-      payload: { isActive: !product.isActive },
-    })
+    update.mutate({ slug: product.slug, payload: { isActive: !product.isActive } })
   }
   const toggleSoldOut = () => {
     if (busy) return
-    update.mutate({
-      slug: product.slug,
-      payload: { isSoldOut: !product.isSoldOut },
-    })
+    update.mutate({ slug: product.slug, payload: { isSoldOut: !product.isSoldOut } })
   }
 
   return (
-    <div
-      onClick={() => navigate(`/products/${product.slug}/edit`)}
-      className={cn(
-        'grid items-center px-5 py-4 transition-colors hover:bg-cream-soft cursor-pointer',
-        ROW_COLS,
-        !isLast && 'border-b border-hairline-soft',
-      )}
-    >
+    <tr className="is-link" onClick={() => navigate(to)}>
       {/* Storefront order. Stop the click so the arrows never open the row. */}
-      <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
+      <td className="nowrap" onClick={(e) => e.stopPropagation()}>
+        <IconButton
+          label={`Move ${product.name} up`}
           onClick={onMoveUp}
           disabled={!canMoveUp || moving}
-          aria-label={`Move ${product.name} up`}
-          className="inline-flex h-7 w-7 items-center justify-center text-mute hover:text-ink hover:bg-cream rounded-sm disabled:opacity-25"
         >
-          <ArrowUp size={14} strokeWidth={1.8} />
-        </button>
-        <button
-          type="button"
+          <ArrowUp />
+        </IconButton>
+        <IconButton
+          label={`Move ${product.name} down`}
           onClick={onMoveDown}
           disabled={!canMoveDown || moving}
-          aria-label={`Move ${product.name} down`}
-          className="inline-flex h-7 w-7 items-center justify-center text-mute hover:text-ink hover:bg-cream rounded-sm disabled:opacity-25"
         >
-          <ArrowDown size={14} strokeWidth={1.8} />
-        </button>
-      </div>
-
-      {/* Product cell — only the name + thumb area navigates. Keeps the
-          actions kebab from fighting the row link for clicks. */}
-      <Link
-        to={`/products/${product.slug}/edit`}
-        className="flex items-center gap-3 min-w-0 no-underline"
-      >
-        <div className="shrink-0 w-12 h-12 bg-blush flex items-center justify-center overflow-hidden rounded-xs">
+          <ArrowDown />
+        </IconButton>
+      </td>
+      <td>
+        <Link to={to} className="a-who" onClick={(e) => e.stopPropagation()}>
           {product.images?.[0]?.url ? (
             <img
               src={product.images[0].url}
               alt={product.images[0].alt || product.name}
               loading="lazy"
               decoding="async"
-              className="w-full h-full object-cover"
+              className="a-thumb"
             />
           ) : (
-            <span className="text-[9px] uppercase tracking-widest text-berry opacity-60 font-mono">
-              n/a
-            </span>
+            <span className="a-thumb" />
           )}
-        </div>
-        <div className="min-w-0">
-          <div className="truncate text-ink font-display italic font-semibold text-[18px] leading-[1.1] tracking-[-0.015em]">
-            {product.name}
+          <div className="min-w-0">
+            <div className="a-cell-main">{product.name}</div>
+            <div className="a-cell-sub a-mono">{product.slug}</div>
           </div>
-          <div className="truncate text-mute font-mono mt-0.5 text-[11px] tracking-[0.06em]">
-            {product.slug}
-          </div>
-        </div>
-      </Link>
-
-      {/* Category */}
-      <div className="text-[13px] text-graphite">{CATEGORY_LABEL[product.category]}</div>
-
-      {/* B2C price */}
-      <div className="text-right text-[14px] text-ink font-medium">
-        {formatNaira(product.basePriceB2C)}
-      </div>
-
-      {/* Variants */}
-      <div className="text-right text-[13px] text-graphite">
+        </Link>
+      </td>
+      <td className="a-muted">{CATEGORY_LABEL[product.category]}</td>
+      <td className="r">
+        <Money kobo={product.basePriceB2C} className="a-cell-main" />
+      </td>
+      <td className="r a-muted">
         {variantCount} {variantCount === 1 ? 'variant' : 'variants'}
-      </div>
-
-      {/* Stock */}
-      <div className="text-right">
-        <span
-          className={cn(
-            'text-[13px]',
-            totalStock === 0 ? 'text-err' : lowStock ? 'text-coral' : 'text-graphite',
-          )}
-        >
-          {totalStock}
-        </span>
-      </div>
-
-      {/* Status — communicates both isActive and isSoldOut. */}
-      <div className="flex flex-col items-end gap-1">
-        <StatusPill
-          tone={product.isActive ? 'ok' : 'mute'}
-          label={product.isActive ? 'Visible' : 'Hidden'}
-        />
-        {product.isSoldOut ? <StatusPill tone="coral" label="Sold out" /> : null}
-      </div>
-
-      {/* Row actions. Stop the click so the kebab never opens the row. */}
-      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+      </td>
+      <td className="r">
+        <Badge tone={totalStock === 0 ? 'red' : lowStock ? 'amber' : 'green'}>{totalStock}</Badge>
+      </td>
+      <td>
+        <div className="flex flex-wrap gap-1">
+          <Badge tone={product.isActive ? 'green' : 'grey'}>
+            {product.isActive ? 'Visible' : 'Hidden'}
+          </Badge>
+          {product.isSoldOut ? <Badge tone="red">Sold out</Badge> : null}
+        </div>
+      </td>
+      {/* Row actions. Stop the click so the menu never opens the row. */}
+      <td className="r" onClick={(e) => e.stopPropagation()}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label="Open product actions"
               disabled={busy}
-              className={cn(
-                'inline-flex h-8 w-8 items-center justify-center text-graphite hover:bg-cream rounded-sm',
-                busy && 'opacity-50 cursor-not-allowed',
-              )}
+              className="a-iconbtn"
             >
-              <MoreVertical size={16} strokeWidth={1.6} />
+              <MoreVertical />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="bg-paper border border-hairline-soft min-w-55"
-          >
-            <DropdownMenuItem onSelect={() => toggleVisibility()} className="text-[13px] text-ink">
+          <DropdownMenuContent align="end" className="min-w-55">
+            <DropdownMenuItem onSelect={() => toggleVisibility()} className="text-[13px]">
               {product.isActive ? (
                 <>
                   <EyeOff size={14} strokeWidth={1.6} />
@@ -369,7 +299,7 @@ function Row({
                 </>
               )}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => toggleSoldOut()} className="text-[13px] text-ink">
+            <DropdownMenuItem onSelect={() => toggleSoldOut()} className="text-[13px]">
               {product.isSoldOut ? (
                 <>
                   <PackageCheck size={14} strokeWidth={1.6} />
@@ -382,81 +312,13 @@ function Row({
                 </>
               )}
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-hairline-soft" />
-            <DropdownMenuItem asChild className="text-[13px] text-ink">
-              <Link to={`/products/${product.slug}/edit`}>Edit product</Link>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="text-[13px]">
+              <Link to={to}>Edit product</Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-    </div>
-  )
-}
-
-function StatusPill({ tone, label }: { tone: 'ok' | 'mute' | 'coral'; label: string }) {
-  const toneClass = tone === 'ok' ? 'text-ok' : tone === 'coral' ? 'text-coral' : 'text-mute'
-  const dotClass = tone === 'ok' ? 'bg-ok' : tone === 'coral' ? 'bg-coral' : 'bg-mute'
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 text-[11px] font-medium tracking-[0.04em]',
-        toneClass,
-      )}
-    >
-      <span className={cn('rounded-full w-1.5 h-1.5', dotClass)} />
-      {label}
-    </span>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────────
-function LoadingState() {
-  return (
-    <div className="border border-hairline-soft bg-paper">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div
-          key={i}
-          className="flex items-center gap-3 px-5 py-4 border-b border-hairline-soft last:border-b-0"
-        >
-          <div className="w-12 h-12 bg-cream-soft animate-pulse rounded-xs" />
-          <div className="flex flex-col gap-2 flex-1">
-            <div className="h-4 bg-cream-soft animate-pulse w-1/3" />
-            <div className="h-3 bg-cream-soft animate-pulse w-1/4" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function ErrorState({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="border border-hairline-soft bg-paper p-12 text-center">
-      <div className="t-eyebrow text-err mb-3">Something went wrong</div>
-      <h3 className="m-0 font-display italic font-semibold text-[24px] text-ink">
-        We couldn't load the catalogue.
-      </h3>
-      <Button variant="secondary" size="default" className="mt-5" onClick={onRetry}>
-        Try again
-      </Button>
-    </div>
-  )
-}
-
-function EmptyState({ hasFilter }: { hasFilter: boolean }) {
-  return (
-    <div className="border border-hairline-soft bg-paper p-12 text-center">
-      <div className="t-eyebrow text-mute mb-3">{hasFilter ? 'No matches' : 'Empty catalogue'}</div>
-      <h3 className="m-0 font-display italic font-semibold text-[24px] text-ink">
-        {hasFilter ? 'Nothing matches that filter.' : 'No products yet.'}
-      </h3>
-      {!hasFilter ? (
-        <Button asChild variant="primary" size="default" className="mt-5">
-          <Link to="/products/new">
-            <Plus size={14} strokeWidth={2} /> Add the first product
-          </Link>
-        </Button>
-      ) : null}
-    </div>
+      </td>
+    </tr>
   )
 }

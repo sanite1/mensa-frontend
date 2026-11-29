@@ -1,15 +1,13 @@
 // /products/new and /products/:slug/edit.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus, Trash2, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@/components/ui/button'
 import { confirm } from '@/components/ui/confirm'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Form,
@@ -31,7 +29,13 @@ import {
   useUpdateProduct,
   useUploadProductImage,
 } from '@/lib/network/api/product.api'
-import { Spinner } from '@/components/ui/spinner'
+import {
+  AButton,
+  AButtonLink,
+  ACard,
+  AInput as Input,
+  PageHeader,
+} from '@/modules/admin/components/ui'
 import type {
   CreateProductInput,
   ProductAccordion,
@@ -435,15 +439,13 @@ export function ProductFormPage() {
 
   // ── Loading / not found ─────────────────────────────────────────────
   if (isEditMode && productQuery.isLoading) {
-    return <div className="px-4 md:px-8 py-6 md:py-10 t-body text-mute">Loading…</div>
+    return <p className="a-muted">Loading…</p>
   }
   if (isEditMode && (productQuery.isError || !product)) {
     return (
-      <div className="px-4 md:px-8 py-6 md:py-10">
-        <p className="t-body text-graphite mb-4">Product not found.</p>
-        <Button asChild variant="secondary">
-          <Link to="/products">Back to catalogue</Link>
-        </Button>
+      <div>
+        <p className="a-muted mb-4">Product not found.</p>
+        <AButtonLink to="/products">Back to catalogue</AButtonLink>
       </div>
     )
   }
@@ -451,27 +453,15 @@ export function ProductFormPage() {
   const isSubmitting = createMutation.isPending || updateMutation.isPending
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-6 flex-wrap mb-8">
-        <div>
-          <Link
-            to="/products"
-            className="t-eyebrow text-mute hover:text-ink no-underline mb-3 inline-block"
-          >
-            ← Catalogue
-          </Link>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(28px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-            {isEditMode ? (product?.name ?? 'Edit product') : 'New product'}
-          </h1>
-          {isEditMode ? (
-            <p className="t-body-s mt-2 text-mute font-mono tracking-[0.06em]">{product?.slug}</p>
-          ) : null}
-        </div>
-      </div>
+    <>
+      <PageHeader
+        back={{ to: '/products', label: 'Catalogue' }}
+        title={isEditMode ? (product?.name ?? 'Edit product') : 'New product'}
+        lede={isEditMode ? <span className="a-mono">{product?.slug}</span> : undefined}
+      />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="a-stack">
           {/* ── Basics ──────────────────────────────────────────────── */}
           <Section title="Basics" eyebrow="01">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -755,7 +745,7 @@ export function ProductFormPage() {
             title="Detail sections"
             eyebrow="06"
             action={
-              <Button
+              <AButton
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -763,16 +753,16 @@ export function ProductFormPage() {
               >
                 <Plus size={14} strokeWidth={2} />
                 Add section
-              </Button>
+              </AButton>
             }
           >
             {accordionFields.fields.length === 0 ? (
-              <div className="border border-dashed border-hairline bg-cream-soft py-8 px-6 text-center">
-                <p className="t-body-s text-mute mb-1">
+              <div className="rounded-(--a-r) border border-dashed border-(--a-line-strong) bg-(--a-sunken) py-8 px-6 text-center">
+                <p className="a-muted text-[13px] mb-1">
                   No sections yet. Add things like "Product details", "Care instructions", or
                   "Shipping and returns".
                 </p>
-                <p className="t-body-s text-mute">
+                <p className="a-muted text-[13px]">
                   They appear as collapsible accordions on the product page.
                 </p>
               </div>
@@ -795,7 +785,7 @@ export function ProductFormPage() {
             title="Trust lines"
             eyebrow="07"
             action={
-              <Button
+              <AButton
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -803,16 +793,16 @@ export function ProductFormPage() {
               >
                 <Plus size={14} strokeWidth={2} />
                 Add trust line
-              </Button>
+              </AButton>
             }
           >
             {trustLineFields.fields.length === 0 ? (
-              <div className="border border-dashed border-hairline bg-cream-soft py-8 px-6 text-center">
-                <p className="t-body-s text-mute mb-1">
+              <div className="rounded-(--a-r) border border-dashed border-(--a-line-strong) bg-(--a-sunken) py-8 px-6 text-center">
+                <p className="a-muted text-[13px] mb-1">
                   No trust lines yet. Add one liners with icons that go above the accordion block on
                   the PDP.
                 </p>
-                <p className="t-body-s text-mute">
+                <p className="a-muted text-[13px]">
                   Common picks: shipping time, comfort guarantee, longevity.
                 </p>
               </div>
@@ -843,51 +833,33 @@ export function ProductFormPage() {
           )}
 
           {/* ── Footer actions ──────────────────────────────────────── */}
-          <div className="flex items-center justify-between gap-4 flex-wrap pt-4 border-t border-hairline-soft">
+          <div className="a-savebar">
             {isEditMode ? (
               <div className="flex items-center gap-2 flex-wrap">
-                <Button
-                  type="button"
+                <AButton
                   variant="ghost"
-                  size="default"
                   onClick={onDelete}
-                  disabled={deleteMutation.isPending || permanentDeleteMutation.isPending}
-                  className="text-err hover:bg-blush"
+                  icon={<Trash2 />}
+                  loading={deleteMutation.isPending}
+                  disabled={permanentDeleteMutation.isPending}
                 >
-                  <Trash2 size={14} strokeWidth={1.6} />
-                  {deleteMutation.isPending ? (
-                    <>
-                      <Spinner size={14} /> Archiving…
-                    </>
-                  ) : (
-                    'Archive product'
-                  )}
-                </Button>
-                <Button
-                  type="button"
+                  {deleteMutation.isPending ? 'Archiving…' : 'Archive product'}
+                </AButton>
+                <AButton
                   variant="danger"
-                  size="default"
                   onClick={onPermanentDelete}
-                  disabled={deleteMutation.isPending || permanentDeleteMutation.isPending}
+                  loading={permanentDeleteMutation.isPending}
+                  disabled={deleteMutation.isPending}
                 >
-                  {permanentDeleteMutation.isPending ? (
-                    <>
-                      <Spinner size={14} /> Deleting…
-                    </>
-                  ) : (
-                    'Delete forever'
-                  )}
-                </Button>
+                  {permanentDeleteMutation.isPending ? 'Deleting…' : 'Delete forever'}
+                </AButton>
               </div>
             ) : (
               <span />
             )}
             <div className="flex gap-3">
-              <Button asChild variant="secondary" size="default">
-                <Link to="/products">Cancel</Link>
-              </Button>
-              <Button type="submit" variant="primary" size="default" disabled={isSubmitting}>
-                {isSubmitting ? <Spinner size={14} /> : null}
+              <AButtonLink to="/products">Cancel</AButtonLink>
+              <AButton type="submit" variant="primary" loading={isSubmitting}>
                 {isSubmitting
                   ? isEditMode
                     ? 'Saving…'
@@ -895,12 +867,12 @@ export function ProductFormPage() {
                   : isEditMode
                     ? 'Save changes'
                     : 'Create product'}
-              </Button>
+              </AButton>
             </div>
           </div>
         </form>
       </Form>
-    </section>
+    </>
   )
 }
 
@@ -917,18 +889,17 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="border border-hairline-soft bg-paper p-4 md:p-6 lg:p-8">
-      <div className="flex items-start justify-between gap-4 mb-5">
-        <div>
-          <div className="t-eyebrow text-mute mb-1">{eyebrow}</div>
-          <h2 className="font-display italic font-semibold text-[24px] leading-[1.1] text-ink">
-            {title}
-          </h2>
-        </div>
-        {action}
-      </div>
+    <ACard
+      title={
+        <>
+          <span className="a-faint a-num mr-2">{eyebrow}</span>
+          {title}
+        </>
+      }
+      actions={action}
+    >
       {children}
-    </section>
+    </ACard>
   )
 }
 
@@ -957,7 +928,7 @@ function VariantsSection({
       title="Variants"
       eyebrow="05"
       action={
-        <Button
+        <AButton
           type="button"
           variant="secondary"
           size="sm"
@@ -967,7 +938,7 @@ function VariantsSection({
         >
           <Plus size={14} strokeWidth={2} />
           Add variant
-        </Button>
+        </AButton>
       }
     >
       <div className="flex flex-col gap-4">
@@ -978,16 +949,16 @@ function VariantsSection({
             <VariantRow key={field.id} index={index} onRemove={() => remove(index)} form={form} />
           ))
         ) : (
-          <div className="border border-dashed border-hairline bg-cream-soft py-8 px-6 text-center">
-            <p className="t-body-s text-mute mb-2 font-medium">No variants yet.</p>
+          <div className="rounded-(--a-r) border border-dashed border-(--a-line-strong) bg-(--a-sunken) py-8 px-6 text-center">
+            <p className="a-muted text-[13px] mb-2 font-medium">No variants yet.</p>
             {hasOptionTypes ? (
-              <p className="t-body-s text-mute mb-3">
+              <p className="a-muted text-[13px] mb-3">
                 Click <strong className="text-ink">Add variant</strong> to create the first one.
                 Each variant gets a field per option type ({optionTypes.join(', ')}).
               </p>
             ) : (
               <>
-                <p className="t-body-s text-mute mb-3">
+                <p className="a-muted text-[13px] mb-3">
                   Define option types above (Size, Color, etc.), then click{' '}
                   <strong className="text-ink">Add variant</strong>. Each variant gets one field per
                   option type.
@@ -1005,7 +976,9 @@ function VariantsSection({
         )}
 
         {form.formState.errors.variants?.root ? (
-          <p className="t-body-s text-err">{form.formState.errors.variants.root.message}</p>
+          <p className="text-[13px] text-(--a-red)">
+            {form.formState.errors.variants.root.message}
+          </p>
         ) : null}
       </div>
     </Section>
@@ -1067,18 +1040,18 @@ function VariantRow({
   const computedSku = previewSku(slug, optionTypes, variantOptions)
 
   return (
-    <div className="border border-hairline-soft bg-cream-soft p-4">
+    <div className="rounded-(--a-r) border border-(--a-line) bg-(--a-sunken) p-4">
       <div className="flex items-center justify-between mb-3">
-        <div className="t-eyebrow text-mute tracking-[0.12em]">
+        <div className="a-eyebrow">
           Variant {index + 1}
-          <span className="ml-3 text-mute font-mono text-[10.5px] tracking-[0.06em] normal-case">
+          <span className="ml-3 a-mono a-faint text-[10.5px] tracking-[0.06em] normal-case">
             SKU · {computedSku}
           </span>
         </div>
         <button
           type="button"
           onClick={onRemove}
-          className="text-mute hover:text-err"
+          className="a-faint hover:text-(--a-red)"
           aria-label="Remove variant"
         >
           <X size={16} strokeWidth={1.6} />
@@ -1187,7 +1160,7 @@ function VariantRow({
           )}
         />
       </div>
-      <p className="m-0 mt-2 t-body-s text-mute">
+      <p className="m-0 mt-2 a-muted text-[13px]">
         Leave a price blank to inherit the product base price.
       </p>
     </div>
@@ -1223,13 +1196,13 @@ function AccordionRow({
           : 'Section content, shown when the user expands the accordion.'
 
   return (
-    <div className="border border-hairline-soft bg-cream-soft p-4">
+    <div className="rounded-(--a-r) border border-(--a-line) bg-(--a-sunken) p-4">
       <div className="flex items-center justify-between mb-3">
-        <div className="t-eyebrow text-mute tracking-[0.12em]">Section {index + 1}</div>
+        <div className="a-eyebrow">Section {index + 1}</div>
         <button
           type="button"
           onClick={onRemove}
-          className="text-mute hover:text-err"
+          className="a-faint hover:text-(--a-red)"
           aria-label="Remove section"
         >
           <X size={16} strokeWidth={1.6} />
@@ -1308,46 +1281,32 @@ function ImagesSection({
       title="Images"
       eyebrow={eyebrow}
       action={
-        <Button
+        <AButton
           type="button"
           variant="secondary"
           size="sm"
           onClick={onPick}
-          disabled={uploadMutation.isPending}
+          icon={<Upload />}
+          loading={uploadMutation.isPending}
         >
-          <Upload size={14} strokeWidth={1.6} />
-          {uploadMutation.isPending ? (
-            <>
-              <Spinner size={14} /> Uploading…
-            </>
-          ) : (
-            'Upload image'
-          )}
-        </Button>
+          {uploadMutation.isPending ? 'Uploading…' : 'Upload image'}
+        </AButton>
       }
     >
       <input ref={fileRef} type="file" accept="image/*" onChange={onChange} className="hidden" />
       {sortedImages.length === 0 ? (
-        <div className="border border-dashed border-hairline bg-cream-soft py-10 text-center">
-          <p className="t-body-s text-mute mb-3">No images yet.</p>
-          <Button
+        <div className="rounded-(--a-r) border border-dashed border-(--a-line-strong) bg-(--a-sunken) py-10 text-center">
+          <p className="a-muted text-[13px] mb-3">No images yet.</p>
+          <AButton
             type="button"
             variant="secondary"
             size="sm"
             onClick={onPick}
-            disabled={uploadMutation.isPending}
+            icon={<Upload />}
+            loading={uploadMutation.isPending}
           >
-            {uploadMutation.isPending ? (
-              <>
-                <Spinner size={14} /> Uploading…
-              </>
-            ) : (
-              <>
-                <Upload size={14} strokeWidth={1.6} />
-                Upload the first image
-              </>
-            )}
-          </Button>
+            {uploadMutation.isPending ? 'Uploading…' : 'Upload the first image'}
+          </AButton>
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1355,8 +1314,8 @@ function ImagesSection({
             <div key={img._id} className="relative group">
               <div
                 className={cn(
-                  'overflow-hidden bg-blush aspect-4/5',
-                  i === 0 ? 'ring-2 ring-pink' : '',
+                  'aspect-4/5 overflow-hidden rounded-(--a-r) bg-(--a-sunken)',
+                  i === 0 ? 'ring-2 ring-(--pink)' : '',
                 )}
               >
                 <img
@@ -1368,7 +1327,7 @@ function ImagesSection({
                 />
               </div>
               {i === 0 ? (
-                <span className="absolute top-2 left-2 px-2 py-0.5 bg-pink text-paper font-mono uppercase tracking-widest text-[9px] rounded-xs">
+                <span className="absolute top-2 left-2 rounded-full bg-(--pink) px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-(--ink)">
                   Hero
                 </span>
               ) : null}
@@ -1376,7 +1335,7 @@ function ImagesSection({
                 type="button"
                 onClick={() => removeMutation.mutate({ slug, imageId: img._id })}
                 disabled={removeMutation.isPending}
-                className="absolute top-2 right-2 w-7 h-7 bg-paper border border-hairline hover:bg-err hover:text-paper inline-flex items-center justify-center rounded-xs"
+                className="absolute top-2 right-2 a-iconbtn bg-white shadow-(--a-shadow)"
                 aria-label="Remove image"
               >
                 <X size={14} strokeWidth={1.6} />
@@ -1400,13 +1359,13 @@ function TrustLineRow({
   form: ReturnType<typeof useForm<FormValues>>
 }) {
   return (
-    <div className="border border-hairline-soft bg-cream-soft p-4">
+    <div className="rounded-(--a-r) border border-(--a-line) bg-(--a-sunken) p-4">
       <div className="flex items-center justify-between mb-3">
-        <div className="t-eyebrow text-mute tracking-[0.12em]">Trust line {index + 1}</div>
+        <div className="a-eyebrow">Trust line {index + 1}</div>
         <button
           type="button"
           onClick={onRemove}
-          className="text-mute hover:text-err"
+          className="a-faint hover:text-(--a-red)"
           aria-label="Remove trust line"
         >
           <X size={16} strokeWidth={1.6} />
@@ -1486,10 +1445,10 @@ function PendingImagesSection({
       title="Images"
       eyebrow={eyebrow}
       action={
-        <Button type="button" variant="secondary" size="sm" onClick={onPick}>
+        <AButton type="button" variant="secondary" size="sm" onClick={onPick}>
           <Upload size={14} strokeWidth={1.6} />
           Add images
-        </Button>
+        </AButton>
       }
     >
       <input
@@ -1501,18 +1460,18 @@ function PendingImagesSection({
         className="hidden"
       />
       {pending.length === 0 ? (
-        <div className="border border-dashed border-hairline bg-cream-soft py-10 text-center">
-          <p className="t-body-s text-mute mb-3">
+        <div className="rounded-(--a-r) border border-dashed border-(--a-line-strong) bg-(--a-sunken) py-10 text-center">
+          <p className="a-muted text-[13px] mb-3">
             No images yet. They will upload after you create the product.
           </p>
-          <Button type="button" variant="secondary" size="sm" onClick={onPick}>
+          <AButton type="button" variant="secondary" size="sm" onClick={onPick}>
             <Upload size={14} strokeWidth={1.6} />
             Add images
-          </Button>
+          </AButton>
         </div>
       ) : (
         <>
-          <p className="t-body-s text-mute mb-4">
+          <p className="a-muted text-[13px] mb-4">
             {pending.length} image{pending.length === 1 ? '' : 's'} queued. They will upload after
             you submit the form.
           </p>
@@ -1521,8 +1480,8 @@ function PendingImagesSection({
               <div key={p.preview} className="relative group">
                 <div
                   className={cn(
-                    'overflow-hidden bg-blush aspect-4/5',
-                    i === 0 ? 'ring-2 ring-pink' : '',
+                    'aspect-4/5 overflow-hidden rounded-(--a-r) bg-(--a-sunken)',
+                    i === 0 ? 'ring-2 ring-(--pink)' : '',
                   )}
                 >
                   <img
@@ -1534,14 +1493,14 @@ function PendingImagesSection({
                   />
                 </div>
                 {i === 0 ? (
-                  <span className="absolute top-2 left-2 px-2 py-0.5 bg-pink text-paper font-mono uppercase tracking-widest text-[9px] rounded-xs">
+                  <span className="absolute top-2 left-2 rounded-full bg-(--pink) px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-(--ink)">
                     Hero
                   </span>
                 ) : null}
                 <button
                   type="button"
                   onClick={() => onRemove(i)}
-                  className="absolute top-2 right-2 w-7 h-7 bg-paper border border-hairline hover:bg-err hover:text-paper inline-flex items-center justify-center rounded-xs"
+                  className="absolute top-2 right-2 a-iconbtn bg-white shadow-(--a-shadow)"
                   aria-label="Remove image"
                 >
                   <X size={14} strokeWidth={1.6} />
@@ -1568,8 +1527,8 @@ function NairaInput({
 }) {
   const display = value == null ? '' : String(value)
   return (
-    <div className="relative">
-      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mute text-[14px]">₦</span>
+    <span className="a-input a-input--affix">
+      <span className="a-input__prefix">₦</span>
       <input
         type="number"
         inputMode="numeric"
@@ -1585,9 +1544,8 @@ function NairaInput({
           const n = Number(raw)
           onChange(Number.isFinite(n) ? n : 0)
         }}
-        className="flex h-11 w-full border border-hairline bg-paper pl-8 pr-3.5 py-2 text-[15px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
       />
-    </div>
+    </span>
   )
 }
 
@@ -1616,7 +1574,7 @@ function NullableNumberInput({
         const n = Number(e.target.value)
         onChange(Number.isFinite(n) ? n : null)
       }}
-      className="flex h-11 w-full border border-hairline bg-paper px-3.5 py-2 text-[15px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
+      className="a-input"
     />
   )
 }
@@ -1632,7 +1590,7 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
         const n = Number(e.target.value)
         onChange(Number.isFinite(n) ? n : 0)
       }}
-      className="flex h-11 w-full border border-hairline bg-paper px-3.5 py-2 text-[15px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
+      className="a-input"
     />
   )
 }
@@ -1647,11 +1605,7 @@ function SelectInput({
   options: { value: string; label: string }[]
 }) {
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="flex h-11 w-full border border-hairline bg-paper px-3.5 py-2 text-[15px] text-ink focus-visible:outline-none focus-visible:border-ink"
-    >
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="a-input a-select">
       {options.map((o: { value: string; label: string }) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -1679,7 +1633,7 @@ function TextArea({
       placeholder={placeholder}
       value={value}
       onChange={onChange}
-      className="w-full min-h-25 border border-hairline bg-paper px-3.5 py-3 text-[15px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink resize-y"
+      className="a-input a-textarea"
       {...props}
     />
   )
