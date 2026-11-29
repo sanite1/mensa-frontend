@@ -72,10 +72,24 @@ export function Photo({
       ) : (
         <div className="absolute inset-0 flex flex-col items-end justify-end p-4">
           {label ? (
-            <span className={cn('t-micro text-right opacity-85', textColorClass)}>{label}</span>
+            <span
+              className={cn(
+                'font-mono text-[11px] tracking-[0.04em] text-right opacity-85',
+                textColorClass,
+              )}
+            >
+              {label}
+            </span>
           ) : null}
           {sublabel ? (
-            <span className={cn('t-micro text-right opacity-60', textColorClass)}>{sublabel}</span>
+            <span
+              className={cn(
+                'font-mono text-[11px] tracking-[0.04em] text-right opacity-60',
+                textColorClass,
+              )}
+            >
+              {sublabel}
+            </span>
           ) : null}
         </div>
       )}

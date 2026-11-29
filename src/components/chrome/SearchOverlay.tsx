@@ -97,7 +97,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search products, education guides, journal…"
               aria-label="Search Mensa"
-              className="flex-1 min-w-0 bg-transparent border-none outline-none font-display italic text-[clamp(20px,3vw,32px)] text-ink placeholder:text-mute placeholder:italic"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none font-medium text-[clamp(20px,3vw,32px)] text-ink placeholder:text-mute"
             />
             <button
               type="button"
@@ -114,7 +114,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
             {!isSearching ? (
               <Suggestions onPick={setQ} />
             ) : loading && totalResults === 0 ? (
-              <p className="t-body-s text-mute">Searching…</p>
+              <p className="text-(length:--fs-sm) text-mute">Searching…</p>
             ) : totalResults === 0 ? (
               <NoMatches q={trimmed} />
             ) : (
@@ -132,7 +132,9 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
 function Suggestions({ onPick }: { onPick: (q: string) => void }) {
   return (
     <div>
-      <div className="t-eyebrow text-mute mb-3">Popular searches</div>
+      <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-mute mb-3">
+        Popular searches
+      </div>
       <div className="flex flex-wrap gap-2">
         {SUGGESTIONS.map((s) => (
           <button
@@ -152,8 +154,10 @@ function Suggestions({ onPick }: { onPick: (q: string) => void }) {
 function NoMatches({ q }: { q: string }) {
   return (
     <div className="py-6">
-      <div className="t-eyebrow text-mute mb-2">No matches</div>
-      <p className="t-body text-graphite">
+      <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-mute mb-2">
+        No matches
+      </div>
+      <p className="text-(length:--fs-md) text-graphite">
         Nothing matched <span className="text-ink font-medium">{q}</span>. Try a single word like
         &ldquo;pants&rdquo; or &ldquo;starter&rdquo;.
       </p>
@@ -178,7 +182,9 @@ function ResultsBody({
       {products.length > 0 ? (
         <section>
           <div className="flex items-baseline justify-between mb-3">
-            <div className="t-eyebrow text-mute">Products</div>
+            <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-mute">
+              Products
+            </div>
             <Link
               to={`/shop?q=${encodeURIComponent(q)}`}
               onClick={onSelect}
@@ -229,7 +235,9 @@ function ResultsBody({
       {posts.length > 0 ? (
         <section>
           <div className="flex items-baseline justify-between mb-3">
-            <div className="t-eyebrow text-mute">From the journal</div>
+            <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-mute">
+              From the journal
+            </div>
             <Link
               to="/journal"
               onClick={onSelect}
@@ -255,7 +263,7 @@ function ResultsBody({
                     </div>
                     <div
                       className={cn(
-                        'text-[15px] mt-1 leading-tight font-display italic text-ink',
+                        'text-[15px] mt-1 leading-tight font-medium text-ink',
                         'group-hover:text-pink-deep transition-colors',
                       )}
                     >

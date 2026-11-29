@@ -44,7 +44,9 @@ function Column({
   if (links.length === 0) return null
   return (
     <div>
-      <div className="t-eyebrow mb-4.5 text-(--mute)">{title}</div>
+      <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] mb-4.5 text-(--mute)">
+        {title}
+      </div>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {links.map((link) => (
           <li key={link.href}>
@@ -96,8 +98,10 @@ export function MegaMenu({ onLinkClick }: MegaMenuProps = {}) {
       {/* Feature card from the real bundle product, hidden when the catalogue has none. */}
       {featured ? (
         <div className="relative overflow-hidden bg-blush rounded-lg p-6">
-          <div className="t-eyebrow text-berry">New this season</div>
-          <h3 className="mt-2 text-berry font-display italic font-semibold text-[30px] leading-[1.1] tracking-[-0.015em]">
+          <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-berry">
+            New this season
+          </div>
+          <h3 className="mt-2 text-berry font-semibold text-[30px] leading-[1.1] tracking-[-0.015em]">
             {featured.name}
           </h3>
           {featured.shortDescription ? (

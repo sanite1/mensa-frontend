@@ -26,11 +26,13 @@ export function SizeGuideDialog({ children }: { children: ReactNode }) {
         {/* Header on a blush surface so the chart panel below reads as
             the same composition as the IG card the data comes from. */}
         <div className="bg-blush px-6 pt-8 pb-6 text-center">
-          <div className="t-eyebrow text-berry">Period pants</div>
-          <DialogTitle className="mt-2 font-display italic font-semibold text-[clamp(24px,4vw,32px)] leading-tight tracking-tight text-coral">
+          <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-berry">
+            Period pants
+          </div>
+          <DialogTitle className="mt-2 font-semibold text-[clamp(24px,4vw,32px)] leading-tight tracking-tight text-coral">
             Size chart
           </DialogTitle>
-          <p className="mt-2 t-body-s text-berry max-w-110 mx-auto">
+          <p className="mt-2 text-(length:--fs-sm) text-berry max-w-110 mx-auto">
             Waist measurements in inches. Wrap a soft tape around the narrowest part of your waist
             and match the range below.
           </p>

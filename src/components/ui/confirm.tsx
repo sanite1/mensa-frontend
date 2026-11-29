@@ -115,7 +115,7 @@ export function ConfirmHost() {
           }
         }}
       >
-        <DialogTitle className="font-display italic font-semibold text-[26px] leading-[1.1] text-ink tracking-tight">
+        <DialogTitle className="font-semibold text-[26px] leading-[1.1] text-ink tracking-tight">
           {active.title}
         </DialogTitle>
 

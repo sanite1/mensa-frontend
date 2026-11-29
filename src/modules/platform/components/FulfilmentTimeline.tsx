@@ -77,11 +77,13 @@ export function FulfilmentTimeline({ order }: { order: Order }) {
   if (order.fulfilment.status === 'cancelled') {
     return (
       <div className="border border-coral/40 bg-blush p-6 lg:p-8 text-center flex flex-col items-center gap-3">
-        <div className="t-eyebrow text-coral">Cancelled</div>
-        <h2 className="m-0 font-display italic font-semibold text-[clamp(24px,4vw,40px)] leading-tight tracking-tight text-berry">
+        <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-coral">
+          Cancelled
+        </div>
+        <h2 className="m-0 font-semibold text-[clamp(24px,4vw,40px)] leading-tight tracking-tight text-berry">
           This order was cancelled.
         </h2>
-        <p className="m-0 t-body text-berry max-w-130">
+        <p className="m-0 text-(length:--fs-md) text-berry max-w-130">
           If you were charged, the refund will land on the same card within 5 to 10 business days.
           Reach us at hi@mensaproducts.com with any questions.
         </p>
@@ -114,10 +116,12 @@ export function FulfilmentTimeline({ order }: { order: Order }) {
         </div>
 
         <div className="flex flex-col items-center gap-2">
-          <div className="t-eyebrow text-mute">Order {order.orderNumber}</div>
+          <div className="text-(length:--fs-xs) font-medium uppercase tracking-[0.12em] text-mute">
+            Order {order.orderNumber}
+          </div>
           <h2
             className={cn(
-              'm-0 font-display italic font-semibold text-[clamp(28px,5vw,52px)] leading-[1.05] tracking-tight max-w-150',
+              'm-0 font-semibold text-[clamp(28px,5vw,52px)] leading-[1.05] tracking-tight max-w-150',
               isComplete ? 'text-ok' : 'text-berry',
             )}
           >
@@ -125,7 +129,7 @@ export function FulfilmentTimeline({ order }: { order: Order }) {
           </h2>
           <p
             className={cn(
-              'm-0 mt-1 t-body-l max-w-130 leading-relaxed',
+              'm-0 mt-1 text-(length:--fs-lg) max-w-130 leading-relaxed',
               isComplete ? 'text-graphite' : 'text-berry/85',
             )}
           >
