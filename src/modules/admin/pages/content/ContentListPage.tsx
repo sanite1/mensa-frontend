@@ -1,14 +1,24 @@
 // /content (admin).
 
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Plus, Search } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FileText, Plus } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { useAdminContent, type ContentListParams } from '@/lib/network/api/content.api'
 import type { ContentKind, ContentPost, ContentCategory } from '@/lib/network/types/content.types'
-import { cn } from '@/lib/utils'
-import { ClickableRow } from '@/modules/admin/components/ClickableRow'
+import {
+  AButtonLink,
+  ACard,
+  ASelect,
+  Badge,
+  Empty,
+  ErrorNote,
+  PageHeader,
+  Pagination,
+  TableSkeleton,
+  Tabs,
+  SearchBox,
+} from '@/modules/admin/components/ui'
 
 const KIND_FILTERS: { id: ContentKind | 'all'; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -37,6 +47,7 @@ export function ContentListPage() {
   const [status, setStatus] = useState<'all' | 'draft' | 'published'>('all')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
+  const navigate = useNavigate()
 
   const params: ContentListParams = useMemo(
     () => ({
@@ -54,212 +65,130 @@ export function ContentListPage() {
   const pagination = query.data?.data?.pagination
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6 md:mb-8">
-        <div className="min-w-0">
-          <div className="t-eyebrow text-mute mb-3">Editorial</div>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-            Content
-          </h1>
-          <p className="t-body-s mt-2 text-graphite max-w-180">
-            Journal posts and education guides. Drafts stay invisible to the public until you flip
-            them to published.
-          </p>
-        </div>
-        <Button asChild variant="primary" size="md">
-          <Link to="/content/new">
-            <Plus size={14} strokeWidth={2} />
+    <>
+      <PageHeader
+        eyebrow="Editorial"
+        title="Content"
+        lede="Journal posts and education guides. Drafts stay invisible to the public until you flip them to published."
+        actions={
+          <AButtonLink to="/content/new" variant="primary" icon={<Plus />}>
             New post
-          </Link>
-        </Button>
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex items-center gap-3 md:gap-4 flex-wrap mb-5 md:mb-6">
-        <div className="relative flex-1 min-w-full sm:min-w-60 max-w-full sm:max-w-105">
-          <Search
-            size={16}
-            strokeWidth={1.6}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-mute"
+          </AButtonLink>
+        }
+      />
+      <ErrorNote
+        message={query.isError ? 'We could not load posts.' : undefined}
+        onRetry={() => query.refetch()}
+      />
+      <ACard pad={false}>
+        <div className="a-toolbar">
+          <Tabs<ContentKind | 'all'>
+            value={kind}
+            onChange={(v) => {
+              setKind(v)
+              setPage(1)
+            }}
+            tabs={KIND_FILTERS.map((f) => ({ value: f.id, label: f.label }))}
           />
-          <input
-            type="search"
+        </div>
+        <div className="a-toolbar">
+          <SearchBox
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
+            onChange={(v) => {
+              setQ(v)
               setPage(1)
             }}
             placeholder="Search title or excerpt…"
-            className="h-11 w-full pl-9 pr-3 border border-hairline bg-paper text-[14px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
           />
+          <ASelect
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value as 'all' | 'draft' | 'published')
+              setPage(1)
+            }}
+            aria-label="Status"
+            className="w-auto"
+          >
+            {STATUS_FILTERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </ASelect>
         </div>
-        <FilterPills
-          items={KIND_FILTERS}
-          value={kind}
-          onChange={(v) => {
-            setKind(v)
-            setPage(1)
-          }}
-        />
-        <FilterPills
-          items={STATUS_FILTERS}
-          value={status}
-          onChange={(v) => {
-            setStatus(v)
-            setPage(1)
-          }}
-        />
-      </div>
-
-      {/* Table */}
-      <div className="border border-hairline-soft bg-paper overflow-x-auto">
-        <table className="w-full text-[14px]">
-          <thead>
-            <tr className="text-left border-b border-hairline-soft">
-              <Th>Title</Th>
-              <Th>Kind</Th>
-              <Th>Category</Th>
-              <Th>Author</Th>
-              <Th>Status</Th>
-              <Th>Updated</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {query.isLoading ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-mute t-body-s">
-                  Loading…
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-mute t-body-s">
-                  No posts yet.{' '}
-                  <Link to="/content/new" className="text-ink underline underline-offset-2">
-                    Write the first.
-                  </Link>
-                </td>
-              </tr>
-            ) : (
-              items.map((p: ContentPost) => (
-                <ClickableRow
-                  key={p._id}
-                  to={`/content/${p._id}/edit`}
-                  className="border-b border-hairline-soft last:border-b-0 hover:bg-cream-soft"
-                >
-                  <Td>
-                    <Link
-                      to={`/content/${p._id}/edit`}
-                      className="text-ink font-medium no-underline hover:text-pink-deep"
-                    >
-                      {p.title}
-                    </Link>
-                    <div className="text-[11px] font-mono text-mute truncate">{p.slug}</div>
-                  </Td>
-                  <Td>
-                    <span className="text-[11px] uppercase tracking-widest font-medium text-mute">
-                      {p.kind}
-                    </span>
-                  </Td>
-                  <Td className="text-graphite">{CATEGORY_LABEL[p.category]}</Td>
-                  <Td className="text-graphite">{p.authorName}</Td>
-                  <Td>
-                    <StatusBadge status={p.status} />
-                  </Td>
-                  <Td className="text-mute text-[12px]">
-                    {new Date(p.updatedAt).toLocaleDateString('en-NG', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </Td>
-                </ClickableRow>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {pagination && pagination.totalPages > 1 ? (
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <div className="text-[12px] uppercase tracking-widest font-medium text-mute">
-            Page {pagination.page} of {pagination.totalPages} · {pagination.total} total
+        {query.isLoading ? (
+          <TableSkeleton cols={6} />
+        ) : items.length === 0 ? (
+          <Empty
+            icon={<FileText />}
+            title="No posts yet."
+            action={
+              <AButtonLink to="/content/new" variant="primary">
+                Write the first.
+              </AButtonLink>
+            }
+          />
+        ) : (
+          <div className="a-tablewrap">
+            <table className="a-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Kind</th>
+                  <th className="a-hide-sm">Category</th>
+                  <th className="a-hide-sm">Author</th>
+                  <th>Status</th>
+                  <th className="a-hide-sm">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((p: ContentPost) => (
+                  <tr
+                    key={p._id}
+                    className="is-link"
+                    onClick={() => navigate(`/content/${p._id}/edit`)}
+                  >
+                    <td>
+                      <Link
+                        to={`/content/${p._id}/edit`}
+                        className="a-cell-main"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {p.title}
+                      </Link>
+                      <div className="a-cell-sub a-mono">{p.slug}</div>
+                    </td>
+                    <td className="a-muted capitalize">{p.kind}</td>
+                    <td className="a-muted a-hide-sm">{CATEGORY_LABEL[p.category]}</td>
+                    <td className="a-muted a-hide-sm">{p.authorName}</td>
+                    <td>
+                      <Badge tone={p.status === 'published' ? 'green' : 'grey'}>
+                        {p.status === 'published' ? 'Published' : 'Draft'}
+                      </Badge>
+                    </td>
+                    <td className="a-muted a-hide-sm nowrap">
+                      {new Date(p.updatedAt).toLocaleDateString('en-NG', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="inline-flex gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p: number) => Math.max(1, p - 1))}
-              className="px-3 py-2 border border-hairline bg-paper text-[12px] uppercase tracking-widest font-medium disabled:opacity-40 hover:bg-cream-soft"
-            >
-              Prev
-            </button>
-            <button
-              type="button"
-              disabled={page >= pagination.totalPages}
-              onClick={() => setPage((p: number) => p + 1)}
-              className="px-3 py-2 border border-hairline bg-paper text-[12px] uppercase tracking-widest font-medium disabled:opacity-40 hover:bg-cream-soft"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </section>
+        )}
+        {pagination ? (
+          <Pagination
+            page={pagination.page}
+            pages={pagination.totalPages}
+            total={pagination.total}
+            onPage={setPage}
+            noun="posts"
+          />
+        ) : null}
+      </ACard>
+    </>
   )
-}
-
-function FilterPills<T extends string>({
-  items,
-  value,
-  onChange,
-}: {
-  items: { id: T; label: string }[]
-  value: T
-  onChange: (v: T) => void
-}) {
-  return (
-    <div className="inline-flex border border-hairline bg-paper overflow-hidden">
-      {items.map((f: { id: T; label: string }) => (
-        <button
-          key={f.id}
-          type="button"
-          onClick={() => onChange(f.id)}
-          className={cn(
-            'px-3 py-2 text-[12px] uppercase tracking-widest font-medium border-r border-hairline last:border-r-0',
-            value === f.id ? 'bg-ink text-paper' : 'bg-paper text-graphite hover:bg-cream-soft',
-          )}
-        >
-          {f.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function StatusBadge({ status }: { status: 'draft' | 'published' }) {
-  if (status === 'published') {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-widest font-medium font-mono bg-ok/10 text-ok rounded-sm">
-        Published
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-widest font-medium font-mono bg-cream text-mute rounded-sm">
-      Draft
-    </span>
-  )
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return (
-    <th className="px-4 py-3 text-[11px] uppercase tracking-widest font-medium text-mute font-mono">
-      {children}
-    </th>
-  )
-}
-
-function Td({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <td className={cn('px-4 py-3', className)}>{children}</td>
 }
