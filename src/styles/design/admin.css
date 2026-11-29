@@ -279,8 +279,6 @@
 }
 .a-content {
   padding: 32px clamp(18px, 3.4vw, 44px) 80px;
-  max-width: 1320px;
-  margin-inline: auto;
   animation: a-in 0.45s var(--ease) both;
 }
 @keyframes a-in {
@@ -921,7 +919,7 @@
   padding: 0 10px;
   border-radius: 10px;
   background: var(--a-sunken);
-  min-width: 220px;
+  min-width: min(220px, 100%);
   flex: 1;
   max-width: 360px;
   transition:
@@ -1853,6 +1851,12 @@ a.a-activity__item:hover {
   font-size: 13.5px;
   font-weight: 500;
   animation: a-toast 0.35s var(--ease);
+}
+@media (max-width: 560px) {
+  .a-savebar {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
 }
 .a-savebar .a-btn--ghost {
   color: rgba(255, 255, 255, 0.7);
