@@ -1,10 +1,9 @@
 // /partnerships/individuals/:id (admin).
 
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { CheckCircle2, XCircle } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { prompt } from '@/components/ui/confirm'
 import {
   useAdminPartner,
@@ -12,9 +11,24 @@ import {
   useRejectPartner,
   useUpdatePartner,
 } from '@/lib/network/api/partner.api'
-import type { PartnerStatus } from '@/lib/network/types/partner.types'
-import { formatNaira, cn } from '@/lib/utils'
-import { Spinner } from '@/components/ui/spinner'
+import { formatNaira } from '@/lib/utils'
+import {
+  AButton,
+  ACard,
+  AField,
+  AInput,
+  Badge,
+  ErrorNote,
+  PageHeader,
+  Skeleton,
+  Stat,
+} from '@/modules/admin/components/ui'
+import { PARTNER_STATUS_LABEL, PARTNER_STATUS_TONE } from './tabs/IndividualsTab'
+
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-NG', { day: '2-digit', month: 'short', year: 'numeric' })
+
+const BACK = { to: '/partnerships?tab=individuals', label: 'Back to partners' }
 
 export function PartnerDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -28,19 +42,14 @@ export function PartnerDetailPage() {
   const partner = query.data?.data?.partner
 
   if (query.isLoading) {
-    return <section className="px-4 md:px-6 lg:px-8 py-10 t-body-s text-mute">Loading…</section>
+    return <Skeleton h={300} />
   }
   if (query.isError || !partner) {
     return (
-      <section className="px-4 md:px-6 lg:px-8 py-10">
-        <Link
-          to="/partnerships?tab=individuals"
-          className="inline-flex items-center gap-2 text-[12px] uppercase tracking-widest font-medium text-ink no-underline hover:text-pink-deep mb-6"
-        >
-          <ArrowLeft size={14} /> Back to partners
-        </Link>
-        <p className="t-body text-err">We could not load that partner.</p>
-      </section>
+      <>
+        <PageHeader back={BACK} title="Partner" />
+        <ErrorNote message="We could not load that partner." />
+      </>
     )
   }
 
@@ -81,113 +90,84 @@ export function PartnerDetailPage() {
   }
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <Link
-        to="/partnerships?tab=individuals"
-        className="inline-flex items-center gap-2 text-[12px] uppercase tracking-widest font-medium text-ink no-underline hover:text-pink-deep mb-6"
-      >
-        <ArrowLeft size={14} /> Back to partners
-      </Link>
+    <>
+      <PageHeader
+        back={BACK}
+        eyebrow="Partner"
+        title={
+          <span className="a-row gap-3">
+            {partner.name}
+            <Badge tone={PARTNER_STATUS_TONE[partner.status]}>
+              {PARTNER_STATUS_LABEL[partner.status]}
+            </Badge>
+          </span>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Profile */}
-        <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="border border-hairline-soft bg-paper p-5">
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div>
-                <div className="t-eyebrow text-mute mb-3">Partner</div>
-                <h1 className="m-0 font-display italic font-semibold text-[28px] leading-tight tracking-tight text-ink">
-                  {partner.name}
-                </h1>
-              </div>
-              <StatusBadge status={partner.status} />
-            </div>
+      <div className="a-grid a-grid--stats mb-4">
+        <Stat label="Pending" value={formatNaira(partner.pendingBalanceKobo)} />
+        <Stat label="Available" value={formatNaira(partner.availableBalanceKobo)} />
+        <Stat label="Lifetime earned" value={formatNaira(partner.lifetimeEarnedKobo)} />
+        <Stat label="Lifetime paid" value={formatNaira(partner.lifetimePaidKobo)} />
+      </div>
 
-            <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-[14px]">
-              <Field label="Email" value={partner.email} />
-              <Field label="Phone" value={partner.phone} />
-              <Field label="Social handle" value={partner.socialHandle || '—'} />
-              <Field
-                label="Applied"
-                value={new Date(partner.createdAt).toLocaleDateString('en-NG', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              />
-              <Field
-                label="Activated"
-                value={
-                  partner.activatedAt
-                    ? new Date(partner.activatedAt).toLocaleDateString('en-NG', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })
-                    : '—'
-                }
-              />
-              <Field label="Referral code" value={partner.referralCode || 'Not set yet'} />
+      <div className="a-grid a-grid--main">
+        <div className="a-stack">
+          <ACard title="Profile">
+            <dl className="a-dl">
+              <dt>Email</dt>
+              <dd>{partner.email}</dd>
+              <dt>Phone</dt>
+              <dd>{partner.phone}</dd>
+              <dt>Social handle</dt>
+              <dd>{partner.socialHandle || '—'}</dd>
+              <dt>Applied</dt>
+              <dd>{day(partner.createdAt)}</dd>
+              <dt>Activated</dt>
+              <dd>{partner.activatedAt ? day(partner.activatedAt) : '—'}</dd>
+              <dt>Referral code</dt>
+              <dd className="a-mono">{partner.referralCode || 'Not set yet'}</dd>
             </dl>
+          </ACard>
 
-            {partner.notes ? (
-              <div className="mt-6">
-                <div className="text-[10.5px] uppercase tracking-widest font-medium text-mute font-mono mb-1.5">
-                  Applicant notes
-                </div>
-                <p className="m-0 t-body text-graphite whitespace-pre-wrap">{partner.notes}</p>
-              </div>
-            ) : null}
+          {partner.notes ? (
+            <ACard title="Applicant notes">
+              <p className="a-muted m-0 whitespace-pre-wrap">{partner.notes}</p>
+            </ACard>
+          ) : null}
 
-            {partner.rejectionReason ? (
-              <div className="mt-6 border-t border-hairline-soft pt-4">
-                <div className="text-[10.5px] uppercase tracking-widest font-medium text-mute font-mono mb-1.5">
-                  Rejection reason
-                </div>
-                <p className="m-0 t-body text-graphite whitespace-pre-wrap">
-                  {partner.rejectionReason}
-                </p>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Balance KPIs */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Kpi label="Pending" value={formatNaira(partner.pendingBalanceKobo)} />
-            <Kpi label="Available" value={formatNaira(partner.availableBalanceKobo)} />
-            <Kpi label="Lifetime earned" value={formatNaira(partner.lifetimeEarnedKobo)} />
-            <Kpi label="Lifetime paid" value={formatNaira(partner.lifetimePaidKobo)} />
-          </div>
+          {partner.rejectionReason ? (
+            <ACard title="Rejection reason">
+              <p className="a-muted m-0 whitespace-pre-wrap">{partner.rejectionReason}</p>
+            </ACard>
+          ) : null}
 
           {partner.bankAccount ? (
-            <div className="border border-hairline-soft bg-paper p-5">
-              <div className="t-eyebrow text-mute mb-3">Payout account</div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[14px]">
-                <Field label="Account name" value={partner.bankAccount.accountName} />
-                <Field label="Bank" value={partner.bankAccount.bankName} />
-                <Field label="Account number" value={partner.bankAccount.accountNumber} />
-              </div>
-            </div>
+            <ACard title="Payout account">
+              <dl className="a-dl">
+                <dt>Account name</dt>
+                <dd>{partner.bankAccount.accountName}</dd>
+                <dt>Bank</dt>
+                <dd>{partner.bankAccount.bankName}</dd>
+                <dt>Account number</dt>
+                <dd className="a-mono">{partner.bankAccount.accountNumber}</dd>
+              </dl>
+            </ACard>
           ) : null}
         </div>
 
-        {/* Actions */}
-        <div className="lg:col-span-1">
-          <div className="border border-hairline-soft bg-paper p-5 sticky top-4">
-            <div className="t-eyebrow text-mute mb-3">Actions</div>
-
+        <ACard title="Actions" className="lg:sticky lg:top-4">
+          <div className="a-form">
             {isPending ? (
               <>
-                <p className="t-body-s text-graphite mb-4">
+                <p className="a-muted m-0 text-[13px]">
                   Approving creates a partner account, emails them an onboarding link, and lets them
                   set their password, bank, and referral code.
                 </p>
-                <label className="block mb-4">
-                  <span className="text-[10.5px] uppercase tracking-widest font-medium text-mute font-mono">
-                    Commission rate (default 10%)
-                  </span>
-                  <div className="relative mt-1">
-                    <input
+                <AField label="Commission rate (default 10%)">
+                  {(fid) => (
+                    <AInput
+                      id={fid}
                       type="number"
                       min={0}
                       max={100}
@@ -195,52 +175,25 @@ export function PartnerDetailPage() {
                       value={rate}
                       onChange={(e) => setRate(e.target.value)}
                       placeholder="10"
-                      className="h-11 w-full pr-10 pl-3.5 border border-hairline bg-paper text-[15px] text-ink focus-visible:outline-none focus-visible:border-ink"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-mute text-[14px]">
-                      %
-                    </span>
-                  </div>
-                </label>
-                <div className="flex flex-col gap-3">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    onClick={onApprove}
-                    disabled={approve.isPending}
-                  >
-                    <CheckCircle2 size={16} strokeWidth={1.8} />
-                    {approve.isPending ? (
-                      <>
-                        <Spinner size={14} /> Approving…
-                      </>
-                    ) : (
-                      'Approve & send link'
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    onClick={onReject}
-                    disabled={reject.isPending}
-                  >
-                    <XCircle size={16} strokeWidth={1.8} />
-                    {reject.isPending ? (
-                      <>
-                        <Spinner size={14} /> Rejecting…
-                      </>
-                    ) : (
-                      'Reject application'
-                    )}
-                  </Button>
-                </div>
+                  )}
+                </AField>
+                <AButton
+                  variant="primary"
+                  icon={<CheckCircle2 />}
+                  onClick={onApprove}
+                  loading={approve.isPending}
+                >
+                  {approve.isPending ? 'Approving…' : 'Approve & send link'}
+                </AButton>
+                <AButton icon={<XCircle />} onClick={onReject} loading={reject.isPending}>
+                  {reject.isPending ? 'Rejecting…' : 'Reject application'}
+                </AButton>
               </>
             ) : null}
 
             {isApproved ? (
-              <p className="t-body-s text-graphite">
+              <p className="a-muted m-0 text-[13px]">
                 Onboarding email sent. The partner has not completed registration yet. The link
                 expires after 7 days.
               </p>
@@ -248,105 +201,45 @@ export function PartnerDetailPage() {
 
             {isActive || isSuspended ? (
               <>
-                <label className="block mb-4">
-                  <span className="text-[10.5px] uppercase tracking-widest font-medium text-mute font-mono">
-                    Commission rate
-                  </span>
-                  <div className="relative mt-1">
-                    <input
+                <AField label="Commission rate">
+                  {(fid) => (
+                    <AInput
+                      id={fid}
                       type="number"
                       min={0}
                       max={100}
                       step="0.5"
                       value={rate || String(partner.commissionRate)}
                       onChange={(e) => setRate(e.target.value)}
-                      className="h-11 w-full pr-10 pl-3.5 border border-hairline bg-paper text-[15px] text-ink focus-visible:outline-none focus-visible:border-ink"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-mute text-[14px]">
-                      %
-                    </span>
-                  </div>
-                </label>
-                <div className="flex flex-col gap-3">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    onClick={onUpdateRate}
-                    disabled={!rate || update.isPending}
-                  >
-                    {update.isPending ? (
-                      <>
-                        <Spinner size={14} /> Saving…
-                      </>
-                    ) : (
-                      'Update rate'
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="md"
-                    onClick={onToggleSuspend}
-                    disabled={update.isPending}
-                  >
-                    {isActive ? 'Suspend partner' : 'Re-activate partner'}
-                  </Button>
-                </div>
+                  )}
+                </AField>
+                <AButton
+                  variant="primary"
+                  onClick={onUpdateRate}
+                  disabled={!rate}
+                  loading={update.isPending}
+                >
+                  {update.isPending ? 'Saving…' : 'Update rate'}
+                </AButton>
+                <AButton
+                  variant={isActive ? 'danger' : 'secondary'}
+                  onClick={onToggleSuspend}
+                  disabled={update.isPending}
+                >
+                  {isActive ? 'Suspend partner' : 'Re-activate partner'}
+                </AButton>
               </>
             ) : null}
 
             {partner.status === 'rejected' ? (
-              <p className="t-body-s text-mute">
+              <p className="a-muted m-0 text-[13px]">
                 This application was declined. The applicant would need to apply again.
               </p>
             ) : null}
           </div>
-        </div>
+        </ACard>
       </div>
-    </section>
-  )
-}
-
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[10.5px] uppercase tracking-widest font-medium text-mute font-mono">
-        {label}
-      </dt>
-      <dd className="m-0 mt-1 text-ink break-words">{value}</dd>
-    </div>
-  )
-}
-
-function Kpi({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border border-hairline-soft bg-paper p-4">
-      <div className="t-eyebrow text-mute text-[10.5px]">{label}</div>
-      <div className="mt-1 text-ink font-display italic font-semibold text-[22px] leading-none tracking-tight">
-        {value}
-      </div>
-    </div>
-  )
-}
-
-function StatusBadge({ status }: { status: PartnerStatus }) {
-  const map: Record<PartnerStatus, { label: string; cls: string }> = {
-    pending: { label: 'Pending', cls: 'bg-cream text-mute' },
-    approved: { label: 'Approved', cls: 'bg-blush text-berry' },
-    active: { label: 'Active', cls: 'bg-ok/10 text-ok' },
-    suspended: { label: 'Suspended', cls: 'bg-err/10 text-err' },
-    rejected: { label: 'Rejected', cls: 'bg-err/10 text-err' },
-  }
-  const { label, cls } = map[status]
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-1 text-[10px] uppercase tracking-widest font-medium font-mono rounded-sm',
-        cls,
-      )}
-    >
-      {label}
-    </span>
+    </>
   )
 }
