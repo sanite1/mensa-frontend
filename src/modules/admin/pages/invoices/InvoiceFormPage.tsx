@@ -5,12 +5,11 @@
 // holds stock.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Search, Send, Save, X } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Plus, Trash2, Search, Send, Save, X } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { AButton, ACard, PageHeader, Skeleton, Tabs, Toggle } from '@/modules/admin/components/ui'
 import { confirm } from '@/components/ui/confirm'
 import { useAdminCustomers, type AdminCustomerListItem } from '@/lib/network/api/admin.api'
 import { useAdminPartnerships } from '@/lib/network/api/b2b.api'
@@ -79,8 +78,7 @@ function lineFromInvoice(line: Invoice['lines'][number]): DraftLine {
   }
 }
 
-const inputClass =
-  'h-11 w-full border border-hairline bg-paper px-3.5 text-[15px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink'
+const inputClass = 'a-input'
 
 // ─── Page ────────────────────────────────────────────────────────
 
@@ -311,78 +309,53 @@ export function InvoiceFormPage() {
   const loading = isEdit && !hydrated
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <div className="mb-6 md:mb-8">
-        <Link
-          to={isEdit ? `/invoices/${id}` : '/invoices'}
-          className="inline-flex items-center gap-2 text-[13px] text-graphite hover:text-ink"
-        >
-          <ArrowLeft size={14} /> {isEdit ? 'Back to invoice' : 'All invoices'}
-        </Link>
-        <div className="mt-4 flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <div className="t-eyebrow text-mute mb-3">Sales</div>
-            <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-              {isEdit
-                ? `Edit ${existing.data?.data?.invoice.invoiceNumber ?? 'invoice'}`
-                : 'New invoice'}
-            </h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
+    <>
+      <PageHeader
+        back={
+          isEdit
+            ? { to: `/invoices/${id}`, label: 'Back to invoice' }
+            : { to: '/invoices', label: 'All invoices' }
+        }
+        eyebrow="Sales"
+        title={
+          isEdit ? `Edit ${existing.data?.data?.invoice.invoiceNumber ?? 'invoice'}` : 'New invoice'
+        }
+        actions={
+          <>
+            <AButton
+              icon={<Save />}
               onClick={onSaveDraft}
               disabled={busy || loading}
+              loading={create.isPending || update.isPending}
             >
-              {create.isPending || update.isPending ? (
-                <>
-                  <Spinner size={14} /> Saving…
-                </>
-              ) : (
-                <>
-                  <Save size={14} strokeWidth={1.8} /> Save draft
-                </>
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="ink"
-              size="md"
+              {create.isPending || update.isPending ? 'Saving…' : 'Save draft'}
+            </AButton>
+            <AButton
+              variant="primary"
+              icon={<Send />}
               onClick={onSend}
               disabled={busy || loading}
+              loading={send.isPending}
             >
-              {send.isPending ? (
-                <>
-                  <Spinner size={14} /> Sending…
-                </>
-              ) : (
-                <>
-                  <Send size={14} strokeWidth={1.8} /> Send invoice
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-      </div>
+              {send.isPending ? 'Sending…' : 'Send invoice'}
+            </AButton>
+          </>
+        }
+      />
 
       {loading ? (
-        <div className="border border-hairline-soft bg-paper px-4 py-10 text-center t-body-s text-mute">
-          Loading…
-        </div>
+        <Skeleton h={320} />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-5 md:gap-6 items-start">
-          <div className="flex flex-col gap-5 md:gap-6 min-w-0">
+        <div className="a-grid a-grid--main">
+          <div className="a-stack">
             <CustomerCard customer={customer} onChange={setCustomer} />
 
             {/* Lines */}
-            <div className="border border-hairline-soft bg-paper p-5 md:p-6">
-              <div className="t-eyebrow text-mute mb-4">Lines</div>
+            <ACard title="Lines">
               <ProductPicker onPick={addCatalogueLine} />
 
               {lines.length === 0 ? (
-                <div className="mt-4 border border-dashed border-hairline px-4 py-6 text-center t-body-s text-mute">
+                <div className="a-muted mt-4 rounded-(--a-r) border border-dashed border-(--a-line-strong) bg-(--a-sunken) px-4 py-6 text-center text-[13px]">
                   Search the catalogue above or add a custom line.
                 </div>
               ) : (
@@ -398,132 +371,135 @@ export function InvoiceFormPage() {
                 </div>
               )}
 
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                className="mt-4"
-                onClick={addCustomLine}
-              >
-                <Plus size={14} strokeWidth={1.8} /> Add custom line
-              </Button>
-            </div>
+              <AButton className="mt-4" icon={<Plus />} onClick={addCustomLine}>
+                Add custom line
+              </AButton>
+            </ACard>
 
             {/* Extras */}
-            <div className="border border-hairline-soft bg-paper p-5 md:p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-              <Field label="Discount (₦)">
-                <input
-                  type="number"
-                  min={0}
-                  value={discountNaira}
-                  onChange={(e) => setDiscountNaira(e.target.value)}
-                  placeholder="0"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Due date">
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className={inputClass}
-                />
-              </Field>
+            <ACard>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <Field label="Discount (₦)">
+                  <input
+                    type="number"
+                    min={0}
+                    value={discountNaira}
+                    onChange={(e) => setDiscountNaira(e.target.value)}
+                    placeholder="0"
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Due date">
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
 
-              <div>
-                <Toggle checked={vatEnabled} onChange={setVatEnabled} label="Charge VAT" />
-                {vatEnabled ? (
-                  <div className="mt-3 flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="0.5"
-                      value={vatPercent}
-                      onChange={(e) => setVatPercent(e.target.value)}
-                      className={cn(inputClass, 'max-w-28')}
-                    />
-                    <span className="text-[13px] text-mute">
-                      percent, charged after the discount
-                    </span>
-                  </div>
-                ) : null}
+                <div>
+                  <Toggle checked={vatEnabled} onChange={setVatEnabled} label="Charge VAT" />
+                  {vatEnabled ? (
+                    <div className="mt-3 flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.5"
+                        value={vatPercent}
+                        onChange={(e) => setVatPercent(e.target.value)}
+                        className={cn(inputClass, 'max-w-28')}
+                      />
+                      <span className="a-muted text-[13px]">
+                        percent, charged after the discount
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div>
+                  <Toggle
+                    checked={shippingEnabled}
+                    onChange={setShippingEnabled}
+                    label="Add shipping"
+                  />
+                  {shippingEnabled ? (
+                    <div className="mt-3 grid grid-cols-[1fr_120px] gap-2">
+                      <input
+                        type="text"
+                        value={shippingLabel}
+                        onChange={(e) => setShippingLabel(e.target.value)}
+                        placeholder="Delivery"
+                        className={inputClass}
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={shippingNaira}
+                        onChange={(e) => setShippingNaira(e.target.value)}
+                        placeholder="₦"
+                        className={inputClass}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                <Field label="Notes shown on the invoice" className="md:col-span-2">
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={3}
+                    placeholder="Payment terms, delivery notes, a thank you…"
+                    className="a-input a-textarea"
+                  />
+                </Field>
               </div>
-
-              <div>
-                <Toggle
-                  checked={shippingEnabled}
-                  onChange={setShippingEnabled}
-                  label="Add shipping"
-                />
-                {shippingEnabled ? (
-                  <div className="mt-3 grid grid-cols-[1fr_120px] gap-2">
-                    <input
-                      type="text"
-                      value={shippingLabel}
-                      onChange={(e) => setShippingLabel(e.target.value)}
-                      placeholder="Delivery"
-                      className={inputClass}
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={shippingNaira}
-                      onChange={(e) => setShippingNaira(e.target.value)}
-                      placeholder="₦"
-                      className={inputClass}
-                    />
-                  </div>
-                ) : null}
-              </div>
-
-              <Field label="Notes shown on the invoice" className="md:col-span-2">
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={3}
-                  placeholder="Payment terms, delivery notes, a thank you…"
-                  className="w-full border border-hairline bg-paper px-3.5 py-2.5 text-[15px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
-                />
-              </Field>
-            </div>
+            </ACard>
           </div>
 
           {/* Totals panel */}
-          <aside className="border border-hairline-soft bg-paper p-5 md:p-6 xl:sticky xl:top-6">
-            <div className="t-eyebrow text-mute mb-4">Totals</div>
-            <dl className="m-0 flex flex-col gap-2 text-[14px]">
-              <Row label="Subtotal" value={formatNaira(totals.subtotal)} />
-              {totals.discount > 0 ? (
-                <Row label="Discount" value={`− ${formatNaira(totals.discount)}`} />
+          <div className="a-stack xl:sticky xl:top-6">
+            <ACard title="Totals">
+              <dl className="a-dl">
+                <dt>Subtotal</dt>
+                <dd className="a-num">{formatNaira(totals.subtotal)}</dd>
+                {totals.discount > 0 ? (
+                  <>
+                    <dt>Discount</dt>
+                    <dd className="a-num">−{formatNaira(totals.discount)}</dd>
+                  </>
+                ) : null}
+                {vatEnabled ? (
+                  <>
+                    <dt>VAT ({Number(vatPercent) || 0}%)</dt>
+                    <dd className="a-num">{formatNaira(totals.vat)}</dd>
+                  </>
+                ) : null}
+                {shippingEnabled ? (
+                  <>
+                    <dt>{shippingLabel || 'Delivery'}</dt>
+                    <dd className="a-num">{formatNaira(totals.shipping)}</dd>
+                  </>
+                ) : null}
+                <dt className="a-dl__total">Grand total</dt>
+                <dd className="a-dl__total a-num">{formatNaira(totals.total)}</dd>
+              </dl>
+              {stockProblems.length > 0 ? (
+                <div className="a-alert a-alert--warn mt-4">
+                  <span>
+                    {stockProblems.length === 1
+                      ? 'One line exceeds'
+                      : `${stockProblems.length} lines exceed`}{' '}
+                    available stock. The invoice can be saved but not sent.
+                  </span>
+                </div>
               ) : null}
-              {vatEnabled ? (
-                <Row label={`VAT (${Number(vatPercent) || 0}%)`} value={formatNaira(totals.vat)} />
-              ) : null}
-              {shippingEnabled ? (
-                <Row label={shippingLabel || 'Delivery'} value={formatNaira(totals.shipping)} />
-              ) : null}
-            </dl>
-            <div className="mt-4 pt-4 border-t border-hairline flex items-baseline justify-between">
-              <span className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono">
-                Grand total
-              </span>
-              <span className="font-display italic font-semibold text-[28px] leading-none text-ink">
-                {formatNaira(totals.total)}
-              </span>
-            </div>
-            {stockProblems.length > 0 ? (
-              <div className="mt-4 border border-coral bg-blush px-3 py-2 text-[12.5px] text-ink">
-                {stockProblems.length === 1
-                  ? 'One line exceeds'
-                  : `${stockProblems.length} lines exceed`}{' '}
-                available stock. The invoice can be saved but not sent.
-              </div>
-            ) : null}
-          </aside>
+            </ACard>
+          </div>
         </div>
       )}
-    </section>
+    </>
   )
 }
 
@@ -577,36 +553,24 @@ function CustomerCard({
       : null
 
   return (
-    <div className="border border-hairline-soft bg-paper p-5 md:p-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-        <div className="t-eyebrow text-mute">Bill to</div>
-        <div className="inline-flex border border-hairline bg-paper overflow-hidden">
-          {(
-            [
-              { id: 'customers', label: 'Customers' },
-              { id: 'orgs', label: 'Organisations' },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMode(m.id)}
-              className={cn(
-                'px-3 py-1.5 text-[11px] uppercase tracking-widest font-medium border-r border-hairline last:border-r-0',
-                mode === m.id ? 'bg-ink text-paper' : 'bg-paper text-graphite hover:bg-cream-soft',
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <ACard
+      title="Bill to"
+      actions={
+        <Tabs<'customers' | 'orgs'>
+          value={mode}
+          onChange={setMode}
+          tabs={[
+            { value: 'customers', label: 'Customers' },
+            { value: 'orgs', label: 'Organisations' },
+          ]}
+        />
+      }
+    >
       <div className="relative">
         <Search
           size={16}
           strokeWidth={1.6}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-mute"
+          className="a-faint absolute left-3 top-1/2 -translate-y-1/2"
         />
         <input
           type="search"
@@ -618,7 +582,7 @@ function CustomerCard({
           className={cn(inputClass, 'pl-9')}
         />
         {showResults ? (
-          <div className="absolute left-0 right-0 top-full z-20 mt-1 border border-hairline bg-paper shadow-[0_16px_40px_-20px_rgba(26,20,16,0.25)] max-h-72 overflow-y-auto">
+          <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-(--a-r) border border-(--a-line) bg-white shadow-(--a-shadow-lg) max-h-72 overflow-y-auto">
             {mode === 'customers' ? (
               customerItems.length === 0 ? (
                 <EmptyPick loading={customers.isFetching} />
@@ -628,7 +592,7 @@ function CustomerCard({
                     key={c._id}
                     type="button"
                     onClick={() => pickCustomer(c)}
-                    className="w-full text-left px-4 py-3 hover:bg-cream-soft border-b border-hairline-soft last:border-b-0"
+                    className="w-full text-left px-4 py-3 border-b border-(--a-line) last:border-b-0 hover:bg-(--a-sunken)"
                   >
                     <div className="text-[14px] text-ink">{c.name}</div>
                     <div className="text-[12px] text-mute">{c.email}</div>
@@ -643,7 +607,7 @@ function CustomerCard({
                   key={o._id}
                   type="button"
                   onClick={() => pickOrg(o)}
-                  className="w-full text-left px-4 py-3 hover:bg-cream-soft border-b border-hairline-soft last:border-b-0"
+                  className="w-full text-left px-4 py-3 border-b border-(--a-line) last:border-b-0 hover:bg-(--a-sunken)"
                 >
                   <div className="text-[14px] text-ink">{o.name}</div>
                   <div className="text-[12px] text-mute">
@@ -695,18 +659,18 @@ function CustomerCard({
       </div>
 
       {linked ? (
-        <div className="mt-3 flex items-center gap-2 text-[12px] text-mute">
-          <span className="font-mono uppercase tracking-widest">{linked}</span>
+        <div className="a-muted mt-3 flex items-center gap-2 text-[12px]">
+          <span className="a-mono">{linked}</span>
           <button
             type="button"
             onClick={() => onChange({ ...customer, userId: null, b2bOrgId: null })}
-            className="inline-flex items-center gap-1 text-ink underline underline-offset-2"
+            className="a-link inline-flex items-center gap-1"
           >
             <X size={11} /> Unlink
           </button>
         </div>
       ) : null}
-    </div>
+    </ACard>
   )
 }
 
@@ -735,7 +699,7 @@ function ProductPicker({
       <Search
         size={16}
         strokeWidth={1.6}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-mute"
+        className="a-faint absolute left-3 top-1/2 -translate-y-1/2"
       />
       <input
         type="search"
@@ -747,17 +711,17 @@ function ProductPicker({
         className={cn(inputClass, 'pl-9')}
       />
       {open ? (
-        <div className="absolute left-0 right-0 top-full z-20 mt-1 border border-hairline bg-paper shadow-[0_16px_40px_-20px_rgba(26,20,16,0.25)] max-h-96 overflow-y-auto">
+        <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-(--a-r) border border-(--a-line) bg-white shadow-(--a-shadow-lg) max-h-96 overflow-y-auto">
           {items.length === 0 ? (
             <div className="px-4 py-3 text-[13px] text-mute">
               {products.isFetching ? 'Searching…' : 'No products found.'}
             </div>
           ) : (
             items.map((p) => (
-              <div key={p.productId} className="border-b border-hairline-soft last:border-b-0">
-                <div className="px-4 pt-3 pb-1 text-[11px] uppercase tracking-widest font-medium text-mute font-mono">
+              <div key={p.productId} className="border-b border-(--a-line) last:border-b-0">
+                <div className="px-4 pt-3 pb-1 a-eyebrow">
                   {p.name}
-                  {p.isSoldOut ? <span className="ml-2 text-berry">Sold out</span> : null}
+                  {p.isSoldOut ? <span className="ml-2 text-(--a-red)">Sold out</span> : null}
                 </div>
                 {p.variants
                   .filter((v) => v.isActive)
@@ -773,21 +737,19 @@ function ProductPicker({
                           onPick(p, v)
                           setOpen(false)
                         }}
-                        className="w-full flex items-center justify-between gap-3 text-left px-4 py-2.5 hover:bg-cream-soft disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="w-full flex items-center justify-between gap-3 text-left px-4 py-2.5 hover:bg-(--a-sunken) disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <span className="text-[14px] text-ink">{v.label}</span>
                         <span className="flex items-center gap-3 shrink-0">
                           <span
                             className={cn(
                               'text-[11px] font-mono uppercase tracking-widest',
-                              v.stockCount <= 3 ? 'text-berry' : 'text-mute',
+                              v.stockCount <= 3 ? 'text-(--a-red)' : 'text-mute',
                             )}
                           >
                             {v.stockCount} in stock
                           </span>
-                          <span className="text-[13px] text-graphite">
-                            {formatNaira(v.unitPrice)}
-                          </span>
+                          <span className="text-[13px] a-muted">{formatNaira(v.unitPrice)}</span>
                         </span>
                       </button>
                     )
@@ -819,12 +781,12 @@ function LineRow({
   return (
     <div
       className={cn(
-        'border p-4 grid grid-cols-1 md:grid-cols-[1fr_130px_90px_120px_auto] gap-3 items-start',
-        overStock ? 'border-coral bg-blush/40' : 'border-hairline-soft',
+        'rounded-(--a-r) border p-4 grid grid-cols-1 md:grid-cols-[1fr_130px_90px_120px_auto] gap-3 items-start',
+        overStock ? 'border-(--a-amber) bg-(--a-amber-bg)' : 'border-(--a-line) bg-(--a-sunken)',
       )}
     >
       <div className="min-w-0">
-        <div className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono mb-2">
+        <div className="a-eyebrow mb-2">
           {line.kind === 'catalogue' ? 'Product' : 'Custom line'}
         </div>
         <input
@@ -836,12 +798,12 @@ function LineRow({
         />
         {line.kind === 'catalogue' ? (
           <div className="mt-1.5 flex items-center gap-2 text-[12px]">
-            {line.variantLabel ? <span className="text-graphite">{line.variantLabel}</span> : null}
+            {line.variantLabel ? <span className="a-muted">{line.variantLabel}</span> : null}
             {line.stockCount != null ? (
               <span
                 className={cn(
                   'font-mono uppercase tracking-widest',
-                  overStock ? 'text-berry' : 'text-mute',
+                  overStock ? 'text-(--a-red)' : 'text-mute',
                 )}
               >
                 {line.stockCount} in stock
@@ -870,25 +832,18 @@ function LineRow({
         />
       </Field>
       <Field label="Total">
-        <div className="h-11 flex items-center text-[15px] text-ink font-medium">
-          {formatNaira(lineTotal)}
-        </div>
+        <div className="a-num a-cell-main flex h-10.5 items-center">{formatNaira(lineTotal)}</div>
       </Field>
       {/* Same label height as the inputs so the button lines up with them. */}
       <Field label="" className="hidden md:block">
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label="Remove line"
-          className="inline-flex h-11 w-11 items-center justify-center text-mute hover:text-err hover:bg-blush rounded-sm"
-        >
-          <Trash2 size={15} strokeWidth={1.6} />
+        <button type="button" onClick={onRemove} aria-label="Remove line" className="a-iconbtn">
+          <Trash2 />
         </button>
       </Field>
       <button
         type="button"
         onClick={onRemove}
-        className="md:hidden inline-flex items-center gap-2 text-[13px] text-mute hover:text-err"
+        className="a-muted inline-flex items-center gap-2 text-[13px] hover:text-(--a-red) md:hidden"
       >
         <Trash2 size={14} strokeWidth={1.6} /> Remove line
       </button>
@@ -908,43 +863,10 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div className={className}>
-      <div className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono mb-2">
-        {/* A blank label keeps its height so columns without one still line up. */}
-        {label || ' '}
-      </div>
+    <div className={cn('a-field', className)}>
+      {/* A blank label keeps its height so columns without one still line up. */}
+      <label>{label || ' '}</label>
       {children}
-    </div>
-  )
-}
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean
-  onChange: (v: boolean) => void
-  label: string
-}) {
-  return (
-    <label className="flex items-center gap-3 cursor-pointer select-none h-11">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 accent-(--pink)"
-      />
-      <span className="text-[14px] text-ink">{label}</span>
-    </label>
-  )
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-graphite">{label}</dt>
-      <dd className="m-0 text-ink">{value}</dd>
     </div>
   )
 }

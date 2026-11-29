@@ -1,28 +1,30 @@
-// Admin 404 — utility shell, no editorial flourish. Renders inside.
-
-import { Link, useLocation } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
+// Admin 404 in the design's Studio empty state. Renders inside the frame.
+import { useLocation } from 'react-router-dom'
+import { Compass } from 'lucide-react'
+import { AButtonLink, ACard, Empty, PageHeader } from '@/modules/admin/components/ui'
 
 export function NotFoundPage() {
   const location = useLocation()
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-12 lg:py-16">
-      <div className="t-eyebrow text-mute mb-3">404</div>
-      <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-        That admin page does not exist.
-      </h1>
-      <p className="t-body mt-4 text-graphite max-w-130">
-        We could not find <span className="font-mono text-ink">{location.pathname}</span>. Check the
-        sidebar for what is available, or head back to the dashboard.
-      </p>
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Button asChild variant="primary" size="md">
-          <Link to="/">Back to dashboard</Link>
-        </Button>
-        <Button asChild variant="secondary" size="md">
-          <Link to="/orders">Orders</Link>
-        </Button>
-      </div>
-    </section>
+    <>
+      <PageHeader eyebrow="404" title="That admin page does not exist." />
+      <ACard>
+        <Empty
+          icon={<Compass />}
+          title="Page not found"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <AButtonLink to="/" variant="primary">
+                Back to dashboard
+              </AButtonLink>
+              <AButtonLink to="/orders">Orders</AButtonLink>
+            </div>
+          }
+        >
+          We could not find <span className="a-mono">{location.pathname}</span>. Check the sidebar
+          for what is available, or head back to the dashboard.
+        </Empty>
+      </ACard>
+    </>
   )
 }

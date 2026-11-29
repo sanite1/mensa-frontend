@@ -1,6 +1,6 @@
 // Shared bits for the admin invoice pages: status pill, totals maths, labels.
 
-import { cn } from '@/lib/utils'
+import { Badge, type BadgeTone } from '@/modules/admin/components/ui'
 import { isInvoiceOverdue, type Invoice, type InvoiceStatus } from '@/lib/network/api/invoice.api'
 
 export const STATUS_LABEL: Record<InvoiceStatus | 'overdue', string> = {
@@ -18,28 +18,18 @@ export function effectiveStatus(
   return isInvoiceOverdue(invoice) ? 'overdue' : invoice.status
 }
 
+const STATUS_TONE: Record<InvoiceStatus | 'overdue', BadgeTone> = {
+  draft: 'grey',
+  sent: 'blue',
+  viewed: 'violet',
+  paid: 'green',
+  void: 'grey',
+  overdue: 'red',
+}
+
 export function InvoiceStatusPill({ invoice }: { invoice: Pick<Invoice, 'status' | 'dueDate'> }) {
   const status = effectiveStatus(invoice)
-  const tone =
-    status === 'paid'
-      ? 'bg-ok/10 text-ok'
-      : status === 'overdue'
-        ? 'bg-blush text-berry'
-        : status === 'void'
-          ? 'bg-cream text-mute line-through'
-          : status === 'draft'
-            ? 'bg-cream text-graphite'
-            : 'bg-ink text-paper'
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-widest font-medium font-mono rounded-sm',
-        tone,
-      )}
-    >
-      {STATUS_LABEL[status]}
-    </span>
-  )
+  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
 }
 
 /** Mirrors computeInvoiceTotals on the backend so the builder's live panel
