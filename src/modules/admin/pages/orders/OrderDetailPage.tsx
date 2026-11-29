@@ -1,15 +1,31 @@
-// /orders/:id (admin) — full order detail + fulfilment controls.
-
+// /orders/:id (admin), full order detail and fulfilment controls, in the
+// design's Studio order layout (items table, history, side cards).
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Truck, PackageCheck, PackageX, RefreshCw } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { PackageCheck, PackageX, RefreshCw, Truck } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { useAdminOrder, useUpdateOrderFulfilment } from '@/lib/network/api/order.api'
 import type { FulfilmentStatus, Order, PaymentStatus } from '@/lib/network/types/order.types'
-import { formatNaira, cn } from '@/lib/utils'
+import { formatNaira } from '@/lib/utils'
 import { shippingLabel } from '@/lib/tracking'
-import { Spinner } from '@/components/ui/spinner'
+import {
+  AButton,
+  AButtonLink,
+  ACard,
+  AField,
+  AInput,
+  ATextarea,
+  Avatar,
+  Badge,
+  dateTime,
+  Empty,
+  Money,
+  Notice,
+  PageHeader,
+  Skeleton,
+  type AdminButtonVariant,
+  type BadgeTone,
+} from '@/modules/admin/components/ui'
 
 const PAYMENT_LABEL: Record<PaymentStatus, string> = {
   pending: 'Pending',
@@ -25,6 +41,22 @@ const FULFILMENT_LABEL: Record<FulfilmentStatus, string> = {
   shipped: 'Shipped',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
+}
+
+const PAYMENT_TONE: Record<PaymentStatus, BadgeTone> = {
+  pending: 'amber',
+  paid: 'green',
+  failed: 'red',
+  refunded: 'rose',
+  partial_refund: 'rose',
+}
+
+const FULFILMENT_TONE: Record<FulfilmentStatus, BadgeTone> = {
+  pending: 'grey',
+  processing: 'blue',
+  shipped: 'violet',
+  delivered: 'green',
+  cancelled: 'grey',
 }
 
 const FULFILMENT_ORDER: FulfilmentStatus[] = ['pending', 'processing', 'shipped', 'delivered']
@@ -44,30 +76,34 @@ export function OrderDetailPage() {
   const query = useAdminOrder(id)
   const order = query.data?.data?.order
 
-  return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <div className="mb-6">
-        <Link
-          to="/orders"
-          className="inline-flex items-center gap-2 text-[12px] uppercase tracking-[0.12em] text-mute font-medium hover:text-ink no-underline"
-        >
-          <ArrowLeft size={14} strokeWidth={1.6} />
-          All orders
-        </Link>
+  if (query.isLoading) {
+    return (
+      <div className="a-stack">
+        <Skeleton h={60} w="40%" />
+        <Skeleton h={300} />
       </div>
+    )
+  }
 
-      {query.isLoading ? (
-        <LoadingState />
-      ) : query.isError || !order ? (
-        <ErrorState />
-      ) : (
-        <OrderView order={order} />
-      )}
-    </section>
-  )
+  if (query.isError || !order) {
+    return (
+      <>
+        <PageHeader back={{ to: '/orders', label: 'All orders' }} title="Not found" />
+        <ACard>
+          <Empty
+            title="We could not load that order."
+            action={<AButtonLink to="/orders">Back to orders</AButtonLink>}
+          >
+            It may have been deleted or the id is wrong.
+          </Empty>
+        </ACard>
+      </>
+    )
+  }
+
+  return <OrderView order={order} />
 }
 
-// ─────────────────────────────────────────────────────────────────
 function OrderView({ order }: { order: Order }) {
   const placed = new Date(order.createdAt).toLocaleString('en-NG', {
     day: 'numeric',
@@ -79,184 +115,202 @@ function OrderView({ order }: { order: Order }) {
 
   return (
     <>
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-8">
-        <div>
-          <div className="t-eyebrow text-mute mb-3 font-mono tracking-[0.12em]">
-            Order {order.orderNumber}
-          </div>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(28px,4vw,40px)] leading-[1.05] tracking-tight text-ink">
-            {order.address.fullName}
-          </h1>
-          <p className="t-body-s mt-2 text-graphite">Placed {placed}</p>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <StatusChip
-            toneClass={paymentToneClass(order.payment.status)}
-            label={PAYMENT_LABEL[order.payment.status]}
-          />
-          <StatusChip
-            toneClass={fulfilmentToneClass(order.fulfilment.status)}
-            label={FULFILMENT_LABEL[order.fulfilment.status]}
-          />
-        </div>
-      </div>
+      <PageHeader
+        back={{ to: '/orders', label: 'All orders' }}
+        eyebrow={`Order ${order.orderNumber}`}
+        title={order.address.fullName}
+        lede={`Placed ${placed}`}
+        actions={
+          <>
+            <Badge tone={PAYMENT_TONE[order.payment.status]}>
+              {PAYMENT_LABEL[order.payment.status]}
+            </Badge>
+            <Badge tone={FULFILMENT_TONE[order.fulfilment.status]}>
+              {FULFILMENT_LABEL[order.fulfilment.status]}
+            </Badge>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8">
-        {/* Left column */}
-        <div className="flex flex-col gap-6">
-          <FulfilmentTimeline order={order} />
+      <div className="a-grid a-grid--main">
+        <div className="a-stack">
           <LinesCard order={order} />
+          <FulfilmentTimeline order={order} />
           <CustomerCard order={order} />
         </div>
 
-        {/* Right column */}
-        <div className="flex flex-col gap-6">
+        <div className="a-stack">
           <FulfilmentControls order={order} />
           <PaymentCard order={order} />
-          {order.internalNotes ? <InternalNotesCard notes={order.internalNotes} /> : null}
+          {order.internalNotes ? (
+            <ACard title="Internal notes">
+              <pre className="a-mono m-0 whitespace-pre-wrap text-[12.5px] text-(--a-muted)">
+                {order.internalNotes}
+              </pre>
+            </ACard>
+          ) : null}
         </div>
       </div>
     </>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────
+function LinesCard({ order }: { order: Order }) {
+  return (
+    <ACard title="Items" pad={false}>
+      <div className="a-tablewrap">
+        <table className="a-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th className="r">Qty</th>
+              <th className="r">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.lines.map((l) => (
+              <tr key={l.variantId}>
+                <td>
+                  <div className="a-who">
+                    {l.imageUrl ? (
+                      <img
+                        src={l.imageUrl}
+                        alt={l.productName}
+                        loading="lazy"
+                        decoding="async"
+                        className="a-thumb"
+                      />
+                    ) : (
+                      <span className="a-thumb" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="a-cell-main">{l.productName}</div>
+                      <div className="a-cell-sub">
+                        {l.variantLabel} · <span className="a-mono">{l.sku}</span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="r a-num">{l.qty}</td>
+                <td className="r">
+                  <Money kobo={l.lineTotal} className="a-cell-main" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex justify-end border-t border-(--a-line) px-5 py-4">
+        <dl className="a-dl w-full max-w-80">
+          <dt>Subtotal</dt>
+          <dd>
+            <Money kobo={order.totals.subtotal} />
+          </dd>
+          <dt>Shipping ({shippingLabel(order)})</dt>
+          <dd>
+            <Money kobo={order.totals.shipping} />
+          </dd>
+          {order.totals.discount > 0 ? (
+            <>
+              <dt>Discount</dt>
+              <dd className="a-num">−{formatNaira(order.totals.discount)}</dd>
+            </>
+          ) : null}
+          <dt className="a-dl__total">Total</dt>
+          <dd className="a-dl__total">
+            <Money kobo={order.totals.total} />
+          </dd>
+        </dl>
+      </div>
+    </ACard>
+  )
+}
+
 function FulfilmentTimeline({ order }: { order: Order }) {
   const current = order.fulfilment.status
+  const currentIdx = FULFILMENT_ORDER.indexOf(current)
   return (
-    <div className="border border-hairline-soft bg-paper p-5">
-      <div className="t-eyebrow text-mute mb-4">Fulfilment</div>
-      <ol className="m-0 p-0 list-none flex flex-wrap gap-4">
+    <ACard title="Fulfilment">
+      <div className="a-timeline">
         {FULFILMENT_ORDER.map((step, i) => {
-          const currentIdx = FULFILMENT_ORDER.indexOf(current)
-          const reached = currentIdx >= i && current !== 'cancelled'
-          const isCurrent = current === step
+          const reached = current !== 'cancelled' && currentIdx >= i
           return (
-            <li
-              key={step}
-              className={cn(
-                'flex items-center gap-2 text-[12.5px]',
-                reached ? 'text-ink' : 'text-mute',
-              )}
-            >
+            <div className="a-timeline__item" key={step}>
               <span
-                className={cn(
-                  'rounded-full w-2.5 h-2.5',
-                  isCurrent ? 'bg-pink shadow-blush-ring' : reached ? 'bg-ink' : 'bg-hairline',
-                )}
+                className="a-timeline__dot"
+                style={reached ? undefined : { borderColor: 'var(--a-line-strong)' }}
               />
-              {FULFILMENT_LABEL[step]}
-              {i < FULFILMENT_ORDER.length - 1 ? (
-                <span aria-hidden className="hidden sm:inline-block w-8 h-px bg-hairline" />
-              ) : null}
-            </li>
+              <div>
+                <div className={reached ? 'a-timeline__text' : 'a-timeline__text a-faint'}>
+                  {FULFILMENT_LABEL[step]}
+                </div>
+                {current === step ? <div className="a-timeline__meta">Current</div> : null}
+              </div>
+            </div>
           )
         })}
         {current === 'cancelled' ? (
-          <li className="flex items-center gap-2 text-[12.5px] text-coral">
-            <span className="rounded-full w-2.5 h-2.5 bg-coral" />
-            Cancelled
-          </li>
-        ) : null}
-      </ol>
-    </div>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────────
-function LinesCard({ order }: { order: Order }) {
-  return (
-    <div className="border border-hairline-soft bg-paper">
-      <div className="px-5 py-4 border-b border-hairline-soft">
-        <div className="t-eyebrow text-mute">Items</div>
-      </div>
-      <ul className="m-0 p-0 list-none">
-        {order.lines.map((l) => (
-          <li
-            key={`${l.variantId}`}
-            className="grid grid-cols-[52px_1fr_auto] items-center px-5 py-4 border-b border-hairline-soft last:border-b-0"
-          >
-            <div className="w-12 h-12 bg-blush flex items-center justify-center overflow-hidden rounded-xs">
-              {l.imageUrl ? (
-                <img
-                  src={l.imageUrl}
-                  alt={l.productName}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover"
-                />
-              ) : null}
-            </div>
-            <div className="min-w-0 ml-3">
-              <div className="text-[14px] text-ink font-medium leading-tight">{l.productName}</div>
-              <div className="text-[12px] uppercase tracking-widest text-mute font-mono mt-1">
-                {l.sku}
-              </div>
-              <div className="text-[13px] text-graphite mt-1">
-                {l.variantLabel} · Qty {l.qty}
-              </div>
-            </div>
-            <div className="text-[14px] text-ink font-medium whitespace-nowrap">
-              {formatNaira(l.lineTotal)}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="px-5 py-4 border-t border-hairline-soft flex flex-col gap-2 text-[13px] text-graphite">
-        <div className="flex justify-between">
-          <span>Subtotal</span>
-          <span>{formatNaira(order.totals.subtotal)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Shipping ({shippingLabel(order)})</span>
-          <span>{formatNaira(order.totals.shipping)}</span>
-        </div>
-        {order.totals.discount > 0 ? (
-          <div className="flex justify-between">
-            <span>Discount</span>
-            <span>− {formatNaira(order.totals.discount)}</span>
+          <div className="a-timeline__item">
+            <span className="a-timeline__dot" style={{ borderColor: 'var(--a-red)' }} />
+            <div className="a-timeline__text">Cancelled</div>
           </div>
         ) : null}
-        <div className="flex justify-between pt-2 mt-2 border-t border-hairline-soft text-ink font-semibold text-[15px]">
-          <span>Total</span>
-          <span>{formatNaira(order.totals.total)}</span>
-        </div>
       </div>
-    </div>
+    </ACard>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────
 function CustomerCard({ order }: { order: Order }) {
   return (
-    <div className="border border-hairline-soft bg-paper p-5">
-      <div className="t-eyebrow text-mute mb-3">Customer</div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-[14px]">
+    <ACard title="Customer">
+      <div className="a-who mb-4">
+        <Avatar name={order.address.fullName} size={40} />
         <div>
-          <div className="text-[11px] uppercase tracking-widest text-mute mb-1.5">Contact</div>
-          <div className="text-ink">{order.customerEmail}</div>
-          <div className="text-graphite mt-0.5">{order.customerPhone}</div>
-        </div>
-        <div>
-          <div className="text-[11px] uppercase tracking-widest text-mute mb-1.5">Delivery</div>
-          <div className="text-ink leading-relaxed">
-            {order.address.fullName}
-            <br />
-            {order.address.line1}
-            {order.address.line2 ? `, ${order.address.line2}` : ''}
-            <br />
+          <div className="a-cell-main">{order.address.fullName}</div>
+          <div className="a-cell-sub">
             {order.address.city}, {order.address.state}
-            <br />
-            {order.address.phone}
           </div>
         </div>
       </div>
-    </div>
+      <dl className="a-dl">
+        <dt>Contact</dt>
+        <dd>
+          <a className="a-link" href={`mailto:${order.customerEmail}`}>
+            {order.customerEmail}
+          </a>
+          <br />
+          {order.customerPhone}
+        </dd>
+        <dt>Delivery</dt>
+        <dd>
+          {order.address.fullName}
+          <br />
+          {order.address.line1}
+          {order.address.line2 ? `, ${order.address.line2}` : ''}
+          <br />
+          {order.address.city}, {order.address.state}
+          <br />
+          {order.address.phone}
+        </dd>
+      </dl>
+    </ACard>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────
+interface TransitionMeta {
+  label: string
+  variant: AdminButtonVariant
+  icon?: typeof Truck
+}
+
+const TRANSITION_META: Record<FulfilmentStatus, TransitionMeta> = {
+  pending: { label: 'Move to pending', variant: 'secondary' },
+  processing: { label: 'Mark as processing', variant: 'secondary', icon: RefreshCw },
+  shipped: { label: 'Mark as shipped', variant: 'primary', icon: Truck },
+  delivered: { label: 'Mark as delivered', variant: 'dark', icon: PackageCheck },
+  cancelled: { label: 'Cancel order', variant: 'danger', icon: PackageX },
+}
+
 function FulfilmentControls({ order }: { order: Order }) {
   const allowed = allowedNextStatuses(order.fulfilment.status)
   const update = useUpdateOrderFulfilment()
@@ -264,15 +318,17 @@ function FulfilmentControls({ order }: { order: Order }) {
   const [trackingCode, setTrackingCode] = useState(order.fulfilment.trackingCode ?? '')
   const [trackingUrl, setTrackingUrl] = useState(order.fulfilment.trackingUrl ?? '')
   const [note, setNote] = useState('')
+  const [pending, setPending] = useState<FulfilmentStatus | null>(null)
 
   const submitTransition = (status: FulfilmentStatus) => {
+    setPending(status)
     update.mutate(
       {
         id: order._id,
         payload: {
           status,
-          // Only send tracking + note on the relevant transition so we
-          // don't overwrite previously-saved fields with stale form state.
+          // Only send tracking and the note on the relevant transition so we
+          // don't overwrite previously saved fields with stale form state.
           trackingCode: status === 'shipped' ? trackingCode || undefined : undefined,
           trackingUrl: status === 'shipped' ? trackingUrl || undefined : undefined,
           note: note.trim() || undefined,
@@ -280,18 +336,18 @@ function FulfilmentControls({ order }: { order: Order }) {
       },
       {
         onSuccess: () => setNote(''),
+        onSettled: () => setPending(null),
       },
     )
   }
 
   if (allowed.length === 0) {
     return (
-      <div className="border border-hairline-soft bg-paper p-5">
-        <div className="t-eyebrow text-mute mb-2">Update</div>
-        <p className="text-[13px] text-graphite m-0">
+      <ACard title="Update">
+        <p className="a-muted m-0">
           This order is in a terminal state and cannot be transitioned further.
         </p>
-      </div>
+      </ACard>
     )
   }
 
@@ -299,222 +355,89 @@ function FulfilmentControls({ order }: { order: Order }) {
   const showTracking = allowed.includes('shipped')
 
   return (
-    <div className="border border-hairline-soft bg-paper p-5 flex flex-col gap-4">
-      <div className="t-eyebrow text-mute">Update fulfilment</div>
+    <ACard title="Update fulfilment">
+      <div className="a-form">
+        {order.payment.status !== 'paid' ? (
+          <Notice tone="warn">
+            Payment is not confirmed. You can cancel this order, but cannot mark it processing,
+            shipped, or delivered until paid.
+          </Notice>
+        ) : null}
 
-      {order.payment.status !== 'paid' ? (
-        <p className="text-[12px] text-coral m-0">
-          Payment is not confirmed. You can cancel this order, but cannot mark it processing,
-          shipped, or delivered until paid.
-        </p>
-      ) : null}
-
-      {showTracking ? (
-        <div className="flex flex-col gap-3">
-          <FormPair
-            label="Tracking code"
-            value={trackingCode}
-            onChange={setTrackingCode}
-            placeholder="Courier tracking code"
-          />
-          <FormPair
-            label="Tracking URL"
-            value={trackingUrl}
-            onChange={setTrackingUrl}
-            placeholder="https://"
-          />
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-[11px] uppercase tracking-widest text-mute font-medium">
-          Internal note (optional)
-        </label>
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          placeholder="Customer requested gift wrap…"
-          className="bg-paper border border-hairline px-3 py-2 text-[14px] text-ink focus-visible:outline-none focus-visible:border-ink resize-none"
-        />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        {allowed.map((status) => {
-          const meta = TRANSITION_META[status]
-          const disabled =
-            update.isPending || (status !== 'cancelled' && order.payment.status !== 'paid')
-          return (
-            <Button
-              key={status}
-              variant={meta.variant}
-              size="lg"
-              disabled={disabled}
-              onClick={() => submitTransition(status)}
-            >
-              {meta.icon ? <meta.icon size={16} strokeWidth={1.6} /> : null}
-              {update.isPending ? (
-                <>
-                  <Spinner size={14} /> Saving…
-                </>
-              ) : (
-                meta.label
+        {showTracking ? (
+          <>
+            <AField label="Tracking code">
+              {(fid) => (
+                <AInput
+                  id={fid}
+                  value={trackingCode}
+                  onChange={(e) => setTrackingCode(e.target.value)}
+                  placeholder="Courier tracking code"
+                />
               )}
-            </Button>
-          )
-        })}
+            </AField>
+            <AField label="Tracking URL">
+              {(fid) => (
+                <AInput
+                  id={fid}
+                  value={trackingUrl}
+                  onChange={(e) => setTrackingUrl(e.target.value)}
+                  placeholder="https://"
+                />
+              )}
+            </AField>
+          </>
+        ) : null}
+
+        <AField label="Internal note (optional)">
+          {(fid) => (
+            <ATextarea
+              id={fid}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              placeholder="Customer requested gift wrap…"
+            />
+          )}
+        </AField>
+
+        <div className="grid gap-2">
+          {allowed.map((status) => {
+            const meta = TRANSITION_META[status]
+            const Icon = meta.icon
+            return (
+              <AButton
+                key={status}
+                variant={meta.variant}
+                className="w-full"
+                icon={Icon ? <Icon /> : undefined}
+                loading={pending === status}
+                disabled={
+                  update.isPending || (status !== 'cancelled' && order.payment.status !== 'paid')
+                }
+                onClick={() => submitTransition(status)}
+              >
+                {pending === status ? 'Saving…' : meta.label}
+              </AButton>
+            )
+          })}
+        </div>
       </div>
-    </div>
+    </ACard>
   )
 }
 
-interface TransitionMeta {
-  label: string
-  variant: 'primary' | 'secondary' | 'coral' | 'ink'
-  icon?: typeof Truck
-}
-
-const TRANSITION_META: Record<FulfilmentStatus, TransitionMeta> = {
-  pending: { label: 'Move to pending', variant: 'secondary' },
-  processing: {
-    label: 'Mark as processing',
-    variant: 'secondary',
-    icon: RefreshCw,
-  },
-  shipped: { label: 'Mark as shipped', variant: 'primary', icon: Truck },
-  delivered: {
-    label: 'Mark as delivered',
-    variant: 'ink',
-    icon: PackageCheck,
-  },
-  cancelled: { label: 'Cancel order', variant: 'coral', icon: PackageX },
-}
-
-// ─────────────────────────────────────────────────────────────────
 function PaymentCard({ order }: { order: Order }) {
-  const paidAt = order.payment.paidAt
-    ? new Date(order.payment.paidAt).toLocaleString('en-NG', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '—'
   return (
-    <div className="border border-hairline-soft bg-paper p-5">
-      <div className="t-eyebrow text-mute mb-3">Payment</div>
-      <dl className="m-0 grid grid-cols-[110px_1fr] gap-y-2 text-[13px]">
-        <dt className="text-mute">Status</dt>
-        <dd className="m-0 text-ink">{PAYMENT_LABEL[order.payment.status]}</dd>
-        <dt className="text-mute">Reference</dt>
-        <dd className="m-0 text-ink font-mono">{order.payment.reference}</dd>
-        <dt className="text-mute">Paid at</dt>
-        <dd className="m-0 text-ink">{paidAt}</dd>
+    <ACard title="Payment">
+      <dl className="a-dl">
+        <dt>Status</dt>
+        <dd>{PAYMENT_LABEL[order.payment.status]}</dd>
+        <dt>Reference</dt>
+        <dd className="a-mono text-[12px]">{order.payment.reference}</dd>
+        <dt>Paid at</dt>
+        <dd>{order.payment.paidAt ? dateTime(order.payment.paidAt) : '—'}</dd>
       </dl>
-    </div>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────────
-function InternalNotesCard({ notes }: { notes: string }) {
-  return (
-    <div className="border border-hairline-soft bg-cream-soft p-5">
-      <div className="t-eyebrow text-mute mb-3">Internal notes</div>
-      <pre className="m-0 text-[12.5px] text-graphite whitespace-pre-wrap font-mono leading-normal">
-        {notes}
-      </pre>
-    </div>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────────
-function FormPair({
-  label,
-  value,
-  onChange,
-  placeholder,
-}: {
-  label: string
-  value: string
-  onChange: (next: string) => void
-  placeholder?: string
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-[11px] uppercase tracking-widest text-mute font-medium">{label}</label>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="bg-paper border border-hairline px-3 h-10 text-[14px] text-ink focus-visible:outline-none focus-visible:border-ink"
-      />
-    </div>
-  )
-}
-
-// Status chip with tone classes resolved at the call site, keeps the component free of inline styles.
-function StatusChip({ toneClass, label }: { toneClass: string; label: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center text-[11px] uppercase tracking-widest font-medium px-2.5 py-1',
-        toneClass,
-      )}
-    >
-      {label}
-    </span>
-  )
-}
-
-function paymentToneClass(status: PaymentStatus): string {
-  switch (status) {
-    case 'paid':
-      return 'bg-ok text-paper'
-    case 'failed':
-      return 'bg-coral text-paper'
-    case 'refunded':
-    case 'partial_refund':
-      return 'bg-cream text-ink'
-    default:
-      return 'bg-cream text-mute'
-  }
-}
-
-function fulfilmentToneClass(status: FulfilmentStatus): string {
-  switch (status) {
-    case 'delivered':
-      return 'bg-ok text-paper'
-    case 'shipped':
-      return 'bg-ink text-paper'
-    case 'cancelled':
-      return 'bg-coral text-paper'
-    case 'processing':
-      return 'bg-blush text-berry'
-    default:
-      return 'bg-cream text-mute'
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────
-function LoadingState() {
-  return (
-    <div className="border border-hairline-soft bg-paper p-12 text-center">
-      <div className="t-eyebrow text-mute">Loading order…</div>
-    </div>
-  )
-}
-
-function ErrorState() {
-  return (
-    <div className="border border-hairline-soft bg-paper p-12 text-center">
-      <div className="t-eyebrow text-err mb-3">Not found</div>
-      <p className="text-[14px] text-graphite m-0">
-        We could not load that order. It may have been deleted or the id is wrong.
-      </p>
-      <Button asChild variant="secondary" size="default" className="mt-5">
-        <Link to="/orders">Back to orders</Link>
-      </Button>
-    </div>
+    </ACard>
   )
 }
