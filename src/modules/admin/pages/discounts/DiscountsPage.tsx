@@ -4,11 +4,9 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, MoreVertical, Eye, EyeOff, Trash2, Pencil } from 'lucide-react'
+import { Eye, EyeOff, MoreVertical, Pencil, Plus, Tag, Trash2 } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { confirm } from '@/components/ui/confirm'
-import { Input } from '@/components/ui/input'
 import {
   Form,
   FormControl,
@@ -37,8 +35,17 @@ import type {
   Discount,
   DiscountType,
 } from '@/lib/network/types/discount.types'
-import { cn, formatNaira, koboToNaira, nairaToKobo } from '@/lib/utils'
-import { Spinner } from '@/components/ui/spinner'
+import { formatNaira, koboToNaira, nairaToKobo } from '@/lib/utils'
+import {
+  AButton,
+  ACard,
+  AInput as Input,
+  Badge,
+  Empty,
+  ErrorNote,
+  PageHeader,
+  TableSkeleton,
+} from '@/modules/admin/components/ui'
 
 // ── Form schema ──────────────────────────────────────────────────
 // `value` meaning depends on `type`: percent is 1 to 100, fixed is whole naira converted to kobo before submit.
@@ -95,43 +102,46 @@ export function DiscountsPage() {
   const [editing, setEditing] = useState<Discount | 'new' | null>(null)
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6 md:mb-8">
-        <div className="min-w-0">
-          <div className="t-eyebrow text-mute mb-3">Promotions</div>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-            Discount codes
-          </h1>
-          <p className="t-body-s mt-2 text-graphite">
-            Percentage or fixed-amount codes. Cap usage with an expiry date or a total-uses limit.
-          </p>
-        </div>
-        <Button variant="primary" size="lg" onClick={() => setEditing('new')}>
-          <Plus size={16} strokeWidth={2} />
-          <span className="hidden sm:inline">New code</span>
-          <span className="sm:hidden">New</span>
-        </Button>
-      </div>
-
-      {query.isLoading ? (
-        <LoadingState />
-      ) : query.isError ? (
-        <ErrorState />
-      ) : items.length === 0 ? (
-        <EmptyState onCreate={() => setEditing('new')} />
-      ) : (
-        <DiscountsTable items={items} onEdit={(d) => setEditing(d)} />
-      )}
+    <>
+      <PageHeader
+        eyebrow="Promotions"
+        title="Discount codes"
+        lede="Percentage or fixed-amount codes. Cap usage with an expiry date or a total-uses limit."
+        actions={
+          <AButton variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>
+            New code
+          </AButton>
+        }
+      />
+      <ErrorNote
+        message={
+          query.isError ? 'We could not load the discount codes. Refresh and try again.' : undefined
+        }
+        onRetry={() => query.refetch()}
+      />
+      <ACard pad={false}>
+        {query.isLoading ? (
+          <TableSkeleton cols={6} />
+        ) : query.isError ? null : items.length === 0 ? (
+          <Empty
+            icon={<Tag />}
+            title="No discount codes yet."
+            action={
+              <AButton variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>
+                Create the first code
+              </AButton>
+            }
+          />
+        ) : (
+          <DiscountsTable items={items} onEdit={(d) => setEditing(d)} />
+        )}
+      </ACard>
 
       {/* Edit / create panel */}
       <Sheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <SheetContent
-          side="right"
-          className="w-full sm:max-w-md bg-paper border-l border-hairline overflow-y-auto"
-        >
+        <SheetContent side="right" className="a-root w-full overflow-y-auto sm:max-w-md">
           <SheetHeader>
-            <SheetTitle className="font-display italic text-[28px] text-ink">
+            <SheetTitle className="text-[22px] font-semibold tracking-tight">
               {editing === 'new' ? 'New discount' : editing ? `Edit ${editing.code}` : ''}
             </SheetTitle>
           </SheetHeader>
@@ -144,40 +154,37 @@ export function DiscountsPage() {
           ) : null}
         </SheetContent>
       </Sheet>
-    </section>
+    </>
   )
 }
 
 // ─── Table ───────────────────────────────────────
-const TABLE_COLS = 'grid-cols-[1.4fr_1fr_1fr_1fr_1fr_0.9fr_44px]'
-
 function DiscountsTable({ items, onEdit }: { items: Discount[]; onEdit: (d: Discount) => void }) {
   return (
-    <div className="border border-hairline-soft bg-paper overflow-x-auto">
-      <div className="min-w-205">
-        <div
-          className={cn(
-            'grid items-center px-5 py-3 border-b border-hairline-soft bg-cream-soft text-[10px] uppercase tracking-[0.12em] font-medium text-mute font-mono',
-            TABLE_COLS,
-          )}
-        >
-          <div>Code</div>
-          <div>Type</div>
-          <div className="text-right">Value</div>
-          <div className="text-right">Uses</div>
-          <div>Expires</div>
-          <div className="text-right">Status</div>
-          <div />
-        </div>
-        {items.map((d, i) => (
-          <Row key={d._id} d={d} isLast={i === items.length - 1} onEdit={() => onEdit(d)} />
-        ))}
-      </div>
+    <div className="a-tablewrap">
+      <table className="a-table min-w-180">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Type</th>
+            <th className="r">Value</th>
+            <th className="r">Uses</th>
+            <th>Expires</th>
+            <th>Status</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((d) => (
+            <Row key={d._id} d={d} onEdit={() => onEdit(d)} />
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
 
-function Row({ d, isLast, onEdit }: { d: Discount; isLast: boolean; onEdit: () => void }) {
+function Row({ d, onEdit }: { d: Discount; onEdit: () => void }) {
   const update = useUpdateDiscount()
   const del = useDeleteDiscount()
   const expires = d.expiresAt
@@ -189,66 +196,39 @@ function Row({ d, isLast, onEdit }: { d: Discount; isLast: boolean; onEdit: () =
     : 'No expiry'
 
   return (
-    <div
-      onClick={onEdit}
-      className={cn(
-        'grid items-center px-5 py-4 transition-colors hover:bg-cream-soft cursor-pointer',
-        TABLE_COLS,
-        !isLast && 'border-b border-hairline-soft',
-      )}
-    >
-      <button type="button" onClick={onEdit} className="text-left min-w-0 bg-transparent">
-        <div className="font-mono text-ink truncate text-[14px] tracking-[0.04em]">{d.code}</div>
-        {d.description ? (
-          <div className="text-[12px] text-mute mt-0.5 truncate">{d.description}</div>
-        ) : null}
-      </button>
-      <div className="text-[13px] text-graphite capitalize">{d.type}</div>
-      <div className="text-right text-[14px] text-ink font-medium">
+    <tr className="is-link" onClick={onEdit}>
+      <td>
+        <div className="a-cell-main a-mono">{d.code}</div>
+        {d.description ? <div className="a-cell-sub">{d.description}</div> : null}
+      </td>
+      <td className="a-muted capitalize">{d.type}</td>
+      <td className="r a-cell-main a-num">
         {d.type === 'percent' ? `${d.value}%` : formatNaira(d.value)}
-      </div>
-      <div className="text-right text-[13px] text-graphite">
+      </td>
+      <td className="r a-num">
         {d.usedCount}
         {d.maxUses != null ? ` / ${d.maxUses}` : ''}
-      </div>
-      <div className="text-[13px] text-graphite">{expires}</div>
-      <div className="text-right">
-        <span
-          className={cn(
-            'inline-flex items-center gap-1.5 text-[11px] font-medium tracking-[0.04em]',
-            d.isActive ? 'text-ok' : 'text-mute',
-          )}
-        >
-          <span className={cn('rounded-full w-1.5 h-1.5', d.isActive ? 'bg-ok' : 'bg-mute')} />
-          {d.isActive ? 'Active' : 'Paused'}
-        </span>
-      </div>
-      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+      </td>
+      <td className="a-muted nowrap">{expires}</td>
+      <td>
+        <Badge tone={d.isActive ? 'green' : 'grey'}>{d.isActive ? 'Active' : 'Paused'}</Badge>
+      </td>
+      <td className="r" onClick={(e) => e.stopPropagation()}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Open discount actions"
-              className="inline-flex h-8 w-8 items-center justify-center text-graphite hover:bg-cream rounded-sm"
-            >
-              <MoreVertical size={16} strokeWidth={1.6} />
+            <button type="button" aria-label="Open discount actions" className="a-iconbtn">
+              <MoreVertical />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="bg-paper border border-hairline-soft min-w-50"
-          >
-            <DropdownMenuItem onSelect={() => onEdit()} className="text-[13px] text-ink">
+          <DropdownMenuContent align="end" className="min-w-50">
+            <DropdownMenuItem onSelect={() => onEdit()} className="text-[13px]">
               <Pencil size={14} strokeWidth={1.6} /> Edit
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
-                update.mutate({
-                  id: d._id,
-                  payload: { isActive: !d.isActive },
-                })
+                update.mutate({ id: d._id, payload: { isActive: !d.isActive } })
               }}
-              className="text-[13px] text-ink"
+              className="text-[13px]"
             >
               {d.isActive ? (
                 <>
@@ -260,7 +240,7 @@ function Row({ d, isLast, onEdit }: { d: Discount; isLast: boolean; onEdit: () =
                 </>
               )}
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-hairline-soft" />
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={async () => {
                 const ok = await confirm({
@@ -278,8 +258,8 @@ function Row({ d, isLast, onEdit }: { d: Discount; isLast: boolean; onEdit: () =
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-    </div>
+      </td>
+    </tr>
   )
 }
 
@@ -351,7 +331,7 @@ function DiscountForm({ initial, onDone }: { initial: Discount | null; onDone: (
                   onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                   autoCapitalize="characters"
                   spellCheck={false}
-                  className="font-mono tracking-[0.04em]"
+                  className="a-mono"
                 />
               </FormControl>
               <FormMessage />
@@ -369,7 +349,7 @@ function DiscountForm({ initial, onDone }: { initial: Discount | null; onDone: (
                 <FormControl>
                   <select
                     {...field}
-                    className="flex h-11 w-full border border-(--hairline) bg-(--paper) px-3 text-[15px] text-(--ink) focus-visible:outline-none focus-visible:border-(--ink)"
+                    className="a-input a-select"
                     onChange={(e) => field.onChange(e.target.value as DiscountType)}
                   >
                     <option value="percent">Percent</option>
@@ -439,7 +419,7 @@ function DiscountForm({ initial, onDone }: { initial: Discount | null; onDone: (
                   <FormLabel>Max uses</FormLabel>
                   <FormControl>
                     <select
-                      className="flex h-11 w-full border border-(--hairline) bg-(--paper) px-3 text-[15px] text-(--ink) focus-visible:outline-none focus-visible:border-(--ink)"
+                      className="a-input a-select"
                       value={current === null ? '' : String(current)}
                       onChange={(e) =>
                         field.onChange(e.target.value === '' ? null : Number(e.target.value))
@@ -484,7 +464,7 @@ function DiscountForm({ initial, onDone }: { initial: Discount | null; onDone: (
               <FormLabel>Status</FormLabel>
               <FormControl>
                 <select
-                  className="flex h-11 w-full border border-(--hairline) bg-(--paper) px-3 text-[15px] text-(--ink) focus-visible:outline-none focus-visible:border-(--ink)"
+                  className="a-input a-select"
                   value={field.value ? 'active' : 'paused'}
                   onChange={(e) => field.onChange(e.target.value === 'active')}
                 >
@@ -498,63 +478,14 @@ function DiscountForm({ initial, onDone }: { initial: Discount | null; onDone: (
         />
 
         <div className="flex items-center gap-3 mt-2">
-          <Button type="submit" variant="primary" size="lg" disabled={busy}>
-            {busy ? (
-              <>
-                <Spinner size={14} /> Saving…
-              </>
-            ) : isEdit ? (
-              'Save changes'
-            ) : (
-              'Create code'
-            )}
-          </Button>
-          <Button type="button" variant="secondary" size="lg" disabled={busy} onClick={onDone}>
+          <AButton type="submit" variant="primary" loading={busy}>
+            {busy ? 'Saving…' : isEdit ? 'Save changes' : 'Create code'}
+          </AButton>
+          <AButton disabled={busy} onClick={onDone}>
             Cancel
-          </Button>
+          </AButton>
         </div>
       </form>
     </Form>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────────
-function LoadingState() {
-  return (
-    <div className="border border-hairline-soft bg-paper">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={i}
-          className="flex items-center gap-3 px-5 py-4 border-b border-hairline-soft last:border-b-0"
-        >
-          <div className="h-4 bg-cream-soft animate-pulse w-1/4" />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function ErrorState() {
-  return (
-    <div className="border border-hairline-soft bg-paper p-12 text-center">
-      <div className="t-eyebrow text-err mb-3">Something went wrong</div>
-      <p className="text-[14px] text-graphite m-0">
-        We could not load the discount codes. Refresh and try again.
-      </p>
-    </div>
-  )
-}
-
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <div className="border border-hairline-soft bg-paper p-12 text-center">
-      <div className="t-eyebrow text-mute mb-3">Nothing yet</div>
-      <h3 className="m-0 font-display italic font-semibold text-[24px] text-ink">
-        No discount codes yet.
-      </h3>
-      <Button variant="primary" size="default" className="mt-5" onClick={onCreate}>
-        <Plus size={14} strokeWidth={2} /> Create the first code
-      </Button>
-    </div>
   )
 }

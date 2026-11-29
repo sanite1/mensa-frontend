@@ -6,8 +6,17 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2, ArrowUp, ArrowDown, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import {
+  AButton,
+  ACard,
+  AInput,
+  IconButton,
+  Notice,
+  PageHeader,
+  Skeleton,
+  Tabs,
+  Toggle,
+} from '@/modules/admin/components/ui'
 import { confirm } from '@/components/ui/confirm'
 import {
   useShippingSettings,
@@ -139,131 +148,93 @@ export function ShippingPage() {
   })()
 
   return (
-    <section className="px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-10">
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6 md:mb-8">
-        <div className="min-w-0">
-          <div className="t-eyebrow text-mute mb-3">Store</div>
-          <h1 className="m-0 font-display italic font-semibold text-[clamp(32px,5vw,48px)] leading-[1.02] tracking-tight text-ink">
-            Shipping
-          </h1>
-          <p className="t-body-s mt-2 text-graphite max-w-180">
-            The delivery options customers see at checkout. Each option has its own price, delivery
-            window and state coverage.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            onClick={() => setDraft(null)}
-            disabled={!draft || save.isPending}
-          >
-            <RotateCcw size={14} strokeWidth={1.8} />
-            Reset
-          </Button>
-          <Button
-            type="button"
-            variant="ink"
-            size="md"
-            onClick={onSave}
-            disabled={!draft || save.isPending}
-          >
-            {save.isPending ? (
-              <>
-                <Spinner size={14} /> Saving…
-              </>
-            ) : (
-              'Save changes'
-            )}
-          </Button>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        eyebrow="Store"
+        title="Shipping"
+        lede="The delivery options customers see at checkout. Each option has its own price, delivery window and state coverage."
+        actions={
+          <>
+            <AButton
+              icon={<RotateCcw />}
+              onClick={() => setDraft(null)}
+              disabled={!draft || save.isPending}
+            >
+              Reset
+            </AButton>
+            <AButton variant="primary" onClick={onSave} disabled={!draft} loading={save.isPending}>
+              {save.isPending ? 'Saving…' : 'Save changes'}
+            </AButton>
+          </>
+        }
+      />
 
       {query.isLoading || !draft ? (
-        <div className="border border-hairline-soft bg-paper px-4 py-10 text-center t-body-s text-mute">
-          Loading…
-        </div>
+        <Skeleton h={280} />
       ) : (
-        <>
+        <div className="a-stack">
           {settings?.isDefault ? (
-            <div className="mb-5 border border-hairline bg-cream-soft px-4 py-3 text-[13px] text-graphite">
-              These are the built in defaults. Save once to take ownership of them.
-            </div>
+            <Notice>These are the built in defaults. Save once to take ownership of them.</Notice>
           ) : null}
 
           {uncovered.length > 0 ? (
-            <div className="mb-5 border border-coral bg-blush px-4 py-3 text-[13px] text-ink">
-              <span className="font-medium">
+            <Notice tone="warn">
+              <span className="font-semibold">
                 {uncovered.length} state{uncovered.length === 1 ? ' has' : 's have'} no delivery
                 option:
               </span>{' '}
               {uncovered.join(', ')}. Customers there cannot check out.
-            </div>
+            </Notice>
           ) : null}
 
           {/* Free delivery threshold */}
-          <div className="border border-hairline-soft bg-paper p-5 md:p-6 mb-5">
-            <div className="t-eyebrow text-mute mb-3">Free delivery</div>
-            <label className="flex items-center gap-3 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={draft.freeDeliveryEnabled}
-                onChange={(e) =>
-                  setDraft((d) => (d ? { ...d, freeDeliveryEnabled: e.target.checked } : d))
-                }
-                className="h-4 w-4 accent-(--pink)"
-              />
-              <span className="text-[14px] text-ink">
-                Deliver free when the order subtotal reaches a minimum
-              </span>
-            </label>
+          <ACard title="Free delivery">
+            <Toggle
+              checked={draft.freeDeliveryEnabled}
+              onChange={(v) => setDraft((d) => (d ? { ...d, freeDeliveryEnabled: v } : d))}
+              label="Deliver free when the order subtotal reaches a minimum"
+            />
             {draft.freeDeliveryEnabled ? (
-              <div className="mt-4 flex items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <NairaInput
                   value={draft.freeDeliveryNaira}
                   onChange={(v) => setDraft((d) => (d ? { ...d, freeDeliveryNaira: v } : d))}
                   placeholder="50000"
                 />
-                <span className="text-[13px] text-mute">
+                <span className="a-muted text-[13px]">
                   Orders at or above this amount ship free on every option.
                 </span>
               </div>
             ) : null}
-          </div>
+          </ACard>
 
-          {/* Options */}
-          <div className="flex flex-col gap-4">
-            {draft.options.map((opt, index) => (
-              <OptionCard
-                key={opt.id || `new-${index}`}
-                option={opt}
-                index={index}
-                count={draft.options.length}
-                onPatch={(patch) => patchOption(index, patch)}
-                onMove={(dir) => move(index, dir)}
-                onRemove={() => remove(index)}
-              />
-            ))}
-          </div>
+          {draft.options.map((opt, index) => (
+            <OptionCard
+              key={opt.id || `new-${index}`}
+              option={opt}
+              index={index}
+              count={draft.options.length}
+              onPatch={(patch) => patchOption(index, patch)}
+              onMove={(dir) => move(index, dir)}
+              onRemove={() => remove(index)}
+            />
+          ))}
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            className="mt-5"
-            onClick={() =>
-              setDraft((d) =>
-                d ? { ...d, options: [...d.options, newOption(d.options.length)] } : d,
-              )
-            }
-          >
-            <Plus size={14} strokeWidth={1.8} />
-            Add delivery option
-          </Button>
-        </>
+          <div>
+            <AButton
+              icon={<Plus />}
+              onClick={() =>
+                setDraft((d) =>
+                  d ? { ...d, options: [...d.options, newOption(d.options.length)] } : d,
+                )
+              }
+            >
+              Add delivery option
+            </AButton>
+          </div>
+        </div>
       )}
-    </section>
+    </>
   )
 }
 
@@ -285,39 +256,23 @@ function OptionCard({
   onRemove: () => void
 }) {
   return (
-    <div
-      className={cn(
-        'border bg-paper p-5 md:p-6',
-        option.enabled ? 'border-hairline-soft' : 'border-hairline-soft opacity-60',
-      )}
-    >
-      <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
-        <label className="flex items-center gap-3 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={option.enabled}
-            onChange={(e) => onPatch({ enabled: e.target.checked })}
-            className="h-4 w-4 accent-(--pink)"
-          />
-          <span className="text-[12px] uppercase tracking-widest font-medium text-mute font-mono">
-            {option.enabled ? 'Enabled' : 'Disabled'}
-          </span>
-        </label>
+    <div className={cn('a-card', !option.enabled && 'opacity-60')}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <Toggle
+          checked={option.enabled}
+          onChange={(v) => onPatch({ enabled: v })}
+          label={option.enabled ? 'Enabled' : 'Disabled'}
+        />
         <div className="inline-flex items-center gap-1">
-          <IconAction label="Move up" disabled={index === 0} onClick={() => onMove(-1)}>
-            <ArrowUp size={14} strokeWidth={1.6} />
-          </IconAction>
-          <IconAction label="Move down" disabled={index === count - 1} onClick={() => onMove(1)}>
-            <ArrowDown size={14} strokeWidth={1.6} />
-          </IconAction>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label="Remove option"
-            className="inline-flex h-8 w-8 items-center justify-center text-mute hover:text-err hover:bg-blush rounded-sm"
-          >
-            <Trash2 size={14} strokeWidth={1.6} />
-          </button>
+          <IconButton label="Move up" disabled={index === 0} onClick={() => onMove(-1)}>
+            <ArrowUp />
+          </IconButton>
+          <IconButton label="Move down" disabled={index === count - 1} onClick={() => onMove(1)}>
+            <ArrowDown />
+          </IconButton>
+          <IconButton label="Remove option" onClick={onRemove}>
+            <Trash2 />
+          </IconButton>
         </div>
       </div>
 
@@ -328,7 +283,7 @@ function OptionCard({
             value={option.name}
             onChange={(e) => onPatch({ name: e.target.value })}
             placeholder="Nationwide delivery"
-            className="h-11 w-full px-3 border border-hairline bg-paper text-[14px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
+            className="a-input"
           />
         </Field>
         <Field label="Price (₦)">
@@ -347,9 +302,9 @@ function OptionCard({
               value={option.etaMinDays}
               onChange={(e) => onPatch({ etaMinDays: clampInt(e.target.value, 0, 60) })}
               aria-label="Earliest day"
-              className="h-11 w-full px-3 border border-hairline bg-paper text-[14px] text-ink focus-visible:outline-none focus-visible:border-ink"
+              className="a-input"
             />
-            <span className="text-[13px] text-mute shrink-0">to</span>
+            <span className="a-muted shrink-0 text-[13px]">to</span>
             <input
               type="number"
               min={0}
@@ -357,7 +312,7 @@ function OptionCard({
               value={option.etaMaxDays}
               onChange={(e) => onPatch({ etaMaxDays: clampInt(e.target.value, 0, 90) })}
               aria-label="Latest day"
-              className="h-11 w-full px-3 border border-hairline bg-paper text-[14px] text-ink focus-visible:outline-none focus-visible:border-ink"
+              className="a-input"
             />
           </div>
         </Field>
@@ -365,31 +320,15 @@ function OptionCard({
 
       {/* Coverage */}
       <div className="mt-5">
-        <div className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono mb-2">
-          Coverage
-        </div>
-        <div className="inline-flex border border-hairline bg-paper overflow-hidden">
-          {(
-            [
-              { id: 'all', label: 'All states' },
-              { id: 'states', label: 'Selected states' },
-            ] as const
-          ).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => onPatch({ coverage: c.id })}
-              className={cn(
-                'px-3 py-2 text-[12px] uppercase tracking-widest font-medium border-r border-hairline last:border-r-0',
-                option.coverage === c.id
-                  ? 'bg-ink text-paper'
-                  : 'bg-paper text-graphite hover:bg-cream-soft',
-              )}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
+        <div className="a-eyebrow">Coverage</div>
+        <Tabs<'all' | 'states'>
+          value={option.coverage}
+          onChange={(v) => onPatch({ coverage: v })}
+          tabs={[
+            { value: 'all', label: 'All states' },
+            { value: 'states', label: 'Selected states' },
+          ]}
+        />
 
         {option.coverage === 'states' ? (
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-2">
@@ -398,7 +337,7 @@ function OptionCard({
               return (
                 <label
                   key={state}
-                  className="flex items-center gap-2 cursor-pointer select-none text-[13px] text-ink"
+                  className="flex cursor-pointer select-none items-center gap-2 text-[13px]"
                 >
                   <input
                     type="checkbox"
@@ -435,10 +374,8 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div className={className}>
-      <div className="text-[11px] uppercase tracking-widest font-medium text-mute font-mono mb-2">
-        {label}
-      </div>
+    <div className={cn('a-field', className)}>
+      <label>{label}</label>
       {children}
     </div>
   )
@@ -454,41 +391,15 @@ function NairaInput({
   placeholder?: string
 }) {
   return (
-    <div className="relative w-full max-w-45">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-mute">₦</span>
-      <input
-        type="number"
-        min={0}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="h-11 w-full pl-7 pr-3 border border-hairline bg-paper text-[14px] text-ink placeholder:text-mute focus-visible:outline-none focus-visible:border-ink"
-      />
-    </div>
-  )
-}
-
-function IconAction({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  disabled?: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className="inline-flex h-8 w-8 items-center justify-center text-mute hover:text-ink hover:bg-cream rounded-sm disabled:opacity-30"
-    >
-      {children}
-    </button>
+    <AInput
+      prefix="₦"
+      type="number"
+      min={0}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full max-w-45"
+    />
   )
 }
 
