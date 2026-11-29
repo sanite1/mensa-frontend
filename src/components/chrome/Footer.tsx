@@ -1,5 +1,5 @@
 // Footer: the design system's dark footer with the newsletter signup and the
-// oversized wordmark. Link columns cover our full site map.
+// oversized logo. Link columns cover our full site map.
 import { Link } from 'react-router-dom'
 import logoSrc from '@/assets/mensa_logo.png'
 import { Newsletter } from '@/components/design/Newsletter'
@@ -83,7 +83,7 @@ export function Footer() {
           ))}
         </div>
         <div className="footer__wordmark" aria-hidden="true">
-          mensa.
+          <img src={logoSrc} alt="" className="h-auto w-60 md:w-95" />
         </div>
         <div className="footer__legal">
           <span>© {new Date().getFullYear()} Mensa Period Products · Abuja, Nigeria</span>
